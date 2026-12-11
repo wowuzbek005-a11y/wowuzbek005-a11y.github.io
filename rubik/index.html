@@ -23,8 +23,8 @@
     <ol class="howto">
       <li><b>1-rasm:</b> kubikni stolga qo‘ying, tepa tomoni va oldidagi ikki tomoni ko‘rinsin (burchagi sizga qarab).</li>
       <li><b>2-rasm:</b> kubikni boshi bilan pastga ag‘daring — avval ko‘rinmagan 3 ta tomon (pasti va orqadagi ikki tomon) ko‘rinsin.</li>
-      <li>Rasmni yuklang — sayt kubikni rasmdan o‘zi topadi va 12 ta stiker rangini avtomatik aniqlaydi. Ikkala rasm yuklansa, ranglar birga tekshiriladi (har bir rangdan 4 tadan).</li>
-      <li>Nuqtalar stikerlarga to‘g‘ri tushmasa — rasmdagi ko‘k burchak nuqtalarini surib to‘g‘rilang. Biror rang xato bo‘lsa, pastdagi rangni tanlab chizmadagi katakni bosing.</li>
+      <li><b>«Kamera»</b> tugmasini bosing — ekranda shtrix chiziqlar chiqadi. Kubikni chiziqlar ichiga joylang: har bir katakdagi nuqta stiker rangini jonli ko‘rsatadi. Keyin «Suratga olish» ni bosing.</li>
+      <li>Ikkala rasm olingach, ranglar birga tekshiriladi (har bir rangdan 4 tadan). Biror rang xato bo‘lsa, pastdagi rangni tanlab chizmadagi katakni bosing.</li>
     </ol>
 
     <div class="palette-row">
@@ -35,7 +35,7 @@
     <div class="views">
       <div class="view" id="view0">
         <div class="view-head"><h3>1-rasm</h3><span class="count">0 / 12</span></div>
-        <label class="upload btn">📷 Rasm yuklash<input type="file" accept="image/*" capture="environment"></label>
+        <div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm yuklash<input type="file" accept="image/*"></label></div>
         <div class="photo-box">
           <canvas class="photo"></canvas>
           <div class="picked"></div>
@@ -46,7 +46,7 @@
       </div>
       <div class="view" id="view1">
         <div class="view-head"><h3>2-rasm</h3><span class="count">0 / 12</span></div>
-        <label class="upload btn">📷 Rasm yuklash<input type="file" accept="image/*" capture="environment"></label>
+        <div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm yuklash<input type="file" accept="image/*"></label></div>
         <div class="photo-box">
           <canvas class="photo"></canvas>
           <div class="picked"></div>
@@ -118,6 +118,18 @@
   </section>
 </main>
 <footer class="wrap muted small">2×2 Kubik Rubik o‘quv sayti · Barcha hisob-kitoblar brauzeringizda bajariladi, rasmlar hech qayerga yuborilmaydi.</footer>
+
+<div id="cam" class="cam" hidden>
+  <div class="cam-box">
+    <canvas id="cam-canvas"></canvas>
+    <p id="cam-tip"></p>
+    <div class="cam-actions">
+      <button id="cam-shot" class="btn primary big">📸 Suratga olish</button>
+      <button id="cam-close" class="btn">Yopish</button>
+    </div>
+  </div>
+</div>
+<video id="cam-video" playsinline muted hidden></video>
 
 <script src="cube.js"></script>
 <script src="detect.js"></script>

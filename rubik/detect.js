@@ -247,10 +247,10 @@
   var MIN_SAT = { R: 0.42, O: 0.42, Y: 0.32, G: 0.32, B: 0.58 };
   var COLS = ['W', 'Y', 'R', 'O', 'G', 'B'];
   function hueDist(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
-  function cost(rgb, c) {
-    var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]), h = hsv[0], s = hsv[1], v = hsv[2];
+  function cost(rgb, c, satScale) {
+    var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]), h = hsv[0], s = hsv[1] * (satScale || 1), v = hsv[2];
     // Oq stiker soyada ko'kimtir ko'rinadi (tusi ko'k bilan bir xil), farqi — to'yinganlikda
-    if (c === 'W') return Math.max(0, s - 0.2) * 7 + Math.max(0, 0.4 - v) * 4;
+    if (c === 'W') return Math.max(0, s - 0.28) * 7 + Math.max(0, 0.35 - v) * 4;
     var hd = hueDist(h, REF_HUE[c]) / 22;
     return hd * hd + Math.max(0, MIN_SAT[c] - s) * 9 + Math.max(0, 0.3 - v) * 4;
   }
@@ -280,11 +280,18 @@
   }
 
   // rgbs: rang namunalari. Agar 24 ta bo'lsa — har bir rangdan aynan 4 ta.
+  // Kamera rangni kuchaytirishi/so'ndirishi mumkin: to'yinganlikni eng to'yingan stikerlarga nisbatan olamiz
+  function satScaleOf(rgbs) {
+    var ss = rgbs.map(function (c) { return rgbToHsv(c[0], c[1], c[2])[1]; }).sort(function (a, b) { return b - a; });
+    var ref = ss[Math.min(ss.length - 1, Math.floor(ss.length * 0.15))] || 0.8;
+    return 0.85 / Math.max(0.55, Math.min(1, ref));
+  }
   function classify(rgbs) {
+    var k0 = satScaleOf(rgbs);
     if (rgbs.length === 24) {
       var m = rgbs.map(function (rgb) {
         var row = [];
-        COLS.forEach(function (c) { var k = cost(rgb, c); for (var t = 0; t < 4; t++) row.push(k); });
+        COLS.forEach(function (c) { var k = cost(rgb, c, k0); for (var t = 0; t < 4; t++) row.push(k); });
         return row;
       });
       var asg = hungarian(m);
@@ -292,7 +299,7 @@
     }
     return rgbs.map(function (rgb) {
       var best = 'W', bc = Infinity;
-      COLS.forEach(function (c) { var k = cost(rgb, c); if (k < bc) { bc = k; best = c; } });
+      COLS.forEach(function (c) { var k = cost(rgb, c, k0); if (k < bc) { bc = k; best = c; } });
       return best;
     });
   }
@@ -315,5 +322,5 @@
     return { points: pts, rgbs: pts.map(function (p) { return sampleColor(img, p, r); }) };
   }
 
-  root.CubeDetect = { detect: detect, sampleAll: sampleAll, classify: classify, stickerPoints: stickerPoints };
+  root.CubeDetect = { modelHex: modelHex, detect: detect, sampleAll: sampleAll, classify: classify, stickerPoints: stickerPoints };
 })(typeof window !== 'undefined' ? window : module.exports);

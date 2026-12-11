@@ -106,11 +106,10 @@
     $$('#palette .swatch').forEach(function (b) { b.classList.toggle('on', b.dataset.c === brush); });
   }
 
-  // ---------- Rasm yuklash va ranglarni avtomatik aniqlash ----------
+  // ---------- Kamera va rasm: ranglarni avtomatik aniqlash ----------
   var D = window.CubeDetect;
   var DET_W = 360;    // aniqlash uchun kichraytirilgan rasm eni
-  var photos = [null, null]; // {img: {w,h,data}, hex, rgbs, points}
-  var HANDLES = ['T', 'UL', 'UR', 'C', 'LL', 'LR', 'B'];
+  var photos = [null, null]; // {img: {w,h,data}, bitmap, hex, rgbs, points}
 
   function recolor() {
     // Ikkala rasm bo'lsa — 24 ta rang birga (har bir rangdan 4 tadan), aks holda alohida
@@ -129,108 +128,176 @@
     ph.points = s.points; ph.rgbs = s.rgbs;
   }
 
+  // Shtrix chiziqlar: olti burchak + har bir tomonni 4 ta katakka bo'luvchi chiziqlar
+  function drawGuide(ctx, hx, k, lw) {
+    function P(p) { return [p[0] * k, p[1] * k]; }
+    function line(pts) {
+      ctx.beginPath();
+      pts.forEach(function (p, i) { var q = P(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+      ctx.stroke();
+    }
+    function mid(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+    ctx.save();
+    ctx.lineCap = 'round';
+    [['rgba(0,0,0,0.45)', lw + 2], ['rgba(255,255,255,0.95)', lw]].forEach(function (st) {
+      ctx.strokeStyle = st[0]; ctx.lineWidth = st[1];
+      ctx.setLineDash([lw * 4, lw * 3]);
+      line([hx.T, hx.UR, hx.LR, hx.B, hx.LL, hx.UL, hx.T]);
+      line([hx.UL, hx.C, hx.UR]); line([hx.C, hx.B]);
+      [[hx.T, hx.UR, hx.C, hx.UL], [hx.UL, hx.C, hx.B, hx.LL], [hx.C, hx.UR, hx.LR, hx.B]].forEach(function (q) {
+        line([mid(q[0], q[1]), mid(q[3], q[2])]);
+        line([mid(q[0], q[3]), mid(q[1], q[2])]);
+      });
+    });
+    ctx.restore();
+  }
+
   function drawOverlay(vi) {
     var ph = photos[vi], box = $('#view' + vi), canvas = $('canvas.photo', box);
     var ctx = canvas.getContext('2d');
     var k = canvas.width / ph.img.w;
     ctx.drawImage(ph.bitmap, 0, 0, canvas.width, canvas.height);
     if (!ph.hex) return;
-    var hx = ph.hex;
-    function P(p) { return [p[0] * k, p[1] * k]; }
-    ctx.lineWidth = Math.max(2, canvas.width / 300);
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.setLineDash([8, 6]);
-    [[hx.T, hx.UR, hx.LR, hx.B, hx.LL, hx.UL, hx.T], [hx.UL, hx.C, hx.UR], [hx.C, hx.B]].forEach(function (line) {
-      ctx.beginPath();
-      line.forEach(function (p, i) { var q = P(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
-      ctx.stroke();
-    });
-    ctx.setLineDash([]);
+    drawGuide(ctx, ph.hex, k, Math.max(2, canvas.width / 320));
     var r = Math.max(6, canvas.width / 70);
     ph.points.forEach(function (p, i) {
-      var q = P(p), c = views[vi].colors[i];
-      ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2);
+      var c = views[vi].colors[i];
+      ctx.beginPath(); ctx.arc(p[0] * k, p[1] * k, r, 0, Math.PI * 2);
       ctx.fillStyle = c ? PAL[c] : '#888'; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.stroke();
     });
-    HANDLES.forEach(function (key) {
-      var q = P(hx[key]);
-      ctx.beginPath(); ctx.arc(q[0], q[1], r * 0.9, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(30,144,255,0.85)'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-    });
+  }
+
+  function makeBitmap(src, sw, sh) {
+    var dw = Math.min(900, sw);
+    var bmp = document.createElement('canvas');
+    bmp.width = dw; bmp.height = Math.round(sh * dw / sw);
+    bmp.getContext('2d').drawImage(src, 0, 0, bmp.width, bmp.height);
+    return bmp;
+  }
+  function showPhoto(vi, ph, status) {
+    var box = $('#view' + vi), canvas = $('canvas.photo', box);
+    canvas.width = ph.bitmap.width; canvas.height = ph.bitmap.height;
+    photos[vi] = ph;
+    box.classList.add('has-photo');
+    resample(vi); recolor();
+    [0, 1].forEach(function (k) { if (photos[k] && photos[k].hex) drawOverlay(k); });
+    $('.det-status', box).textContent = status;
   }
 
   function setupPhoto(vi) {
     var box = $('#view' + vi);
     var input = $('input[type=file]', box);
     var canvas = $('canvas.photo', box);
+    $('.cam-btn', box).addEventListener('click', function () { openCamera(vi); });
     input.addEventListener('change', function () {
       var f = input.files && input.files[0];
       if (!f) return;
       var img = new Image();
       img.onload = function () {
-        // aniqlash uchun kichik nusxa
         var w = DET_W, h = Math.round(img.height * DET_W / img.width);
         var c = document.createElement('canvas'); c.width = w; c.height = h;
         var cx = c.getContext('2d', { willReadFrequently: true });
         cx.drawImage(img, 0, 0, w, h);
         var data = cx.getImageData(0, 0, w, h);
-        // ko'rsatish uchun nusxa
-        var dw = Math.min(900, img.width);
-        canvas.width = dw; canvas.height = Math.round(img.height * dw / img.width);
-        var bmp = document.createElement('canvas'); bmp.width = canvas.width; bmp.height = canvas.height;
-        bmp.getContext('2d').drawImage(img, 0, 0, bmp.width, bmp.height);
+        var bmp = makeBitmap(img, img.width, img.height);
         URL.revokeObjectURL(img.src);
-        var ph = { img: { w: w, h: h, data: data.data }, bitmap: bmp, hex: null, points: [], rgbs: [] };
-        photos[vi] = ph;
-        box.classList.add('has-photo');
         var st = $('.det-status', box);
+        box.classList.add('has-photo');
+        canvas.width = bmp.width; canvas.height = bmp.height;
+        canvas.getContext('2d').drawImage(bmp, 0, 0);
         st.textContent = 'Aniqlanmoqda…';
         setTimeout(function () {
+          var ph = { img: { w: w, h: h, data: data.data }, bitmap: bmp, hex: null, points: [], rgbs: [] };
           var r = D.detect(ph.img);
           if (!r) {
-            st.textContent = 'Kubik topilmadi. Kubik rasm o‘rtasida, aniq ko‘rinadigan qilib qayta suratga oling.';
-            photos[vi] = null; drawPlain(canvas, bmp);
+            photos[vi] = null;
+            st.textContent = 'Kubik topilmadi. «Kamera» tugmasi bilan kubikni chiziqlar ichiga joylab suratga oling.';
             return;
           }
           ph.hex = r.hex;
-          resample(vi); recolor();
-          [0, 1].forEach(function (k) { if (photos[k] && photos[k].hex) drawOverlay(k); });
-          st.textContent = 'Ranglar aniqlandi ✓ Agar nuqtalar stikerlarga to‘g‘ri tushmasa, ko‘k burchaklarni surib to‘g‘rilang.';
+          showPhoto(vi, ph, 'Ranglar aniqlandi ✓ Xato bo‘lsa, «Kamera» bilan qayta suratga oling.');
         }, 30);
       };
       img.src = URL.createObjectURL(f);
     });
-    // Ko'k burchak nuqtalarini surish (rangni o'zi aniqlaydi, bosish bilan bo'yalmaydi)
-    var drag = null;
-    function toImg(e) {
-      var r = canvas.getBoundingClientRect(), ph = photos[vi];
-      return [(e.clientX - r.left) / r.width * ph.img.w, (e.clientY - r.top) / r.height * ph.img.h];
-    }
-    canvas.addEventListener('pointerdown', function (e) {
-      var ph = photos[vi]; if (!ph || !ph.hex) return;
-      var p = toImg(e), best = null, bd = Infinity;
-      HANDLES.forEach(function (key) {
-        var q = ph.hex[key], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        if (d < bd) { bd = d; best = key; }
-      });
-      var rect = canvas.getBoundingClientRect();
-      if (bd > ph.img.w * 0.08 * (rect.width < 400 ? 1.4 : 1)) return;
-      drag = best; canvas.setPointerCapture(e.pointerId); e.preventDefault();
-    });
-    canvas.addEventListener('pointermove', function (e) {
-      if (!drag) return;
-      var ph = photos[vi]; ph.hex[drag] = toImg(e);
-      resample(vi); drawOverlay(vi);
-    });
-    canvas.addEventListener('pointerup', function () {
-      if (!drag) return;
-      drag = null; recolor();
-      [0, 1].forEach(function (k) { if (photos[k] && photos[k].hex) drawOverlay(k); });
-    });
   }
-  function drawPlain(canvas, bmp) { canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height); }
+
+  // ---------- Jonli kamera: shtrix chiziqlar ichiga kubikni joylash ----------
+  var cam = { vi: 0, stream: null, raf: 0, hex: null, live: null, lastSample: 0 };
+  function guideHex(w, h) {
+    var k = Math.min(w, h) * 0.24;
+    return D.modelHex({ ox: w / 2, oy: h / 2 + k * 0.1, k: k, th: Math.PI / 4, ph: 32 * Math.PI / 180 });
+  }
+  function openCamera(vi) {
+    cam.vi = vi;
+    var modal = $('#cam'), video = $('#cam-video');
+    $('#cam-tip').textContent = vi === 0
+      ? '1-rasm: kubikning tepa tomoni yuqorida, bir burchagi sizga qaragan bo‘lsin. Kubikni shtrix chiziqlar ichiga to‘liq joylang.'
+      : '2-rasm: kubikni boshi bilan pastga ag‘daring — avval ko‘rinmagan 3 tomon ko‘rinsin. Kubikni shtrix chiziqlar ichiga joylang.';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFallback(vi); return; }
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false
+    }).then(function (stream) {
+      cam.stream = stream;
+      video.srcObject = stream;
+      return video.play();
+    }).then(function () {
+      modal.hidden = false;
+      document.body.classList.add('no-scroll');
+      cam.hex = null;
+      cam.raf = requestAnimationFrame(camFrame);
+    }).catch(function () { closeCamera(); camFallback(vi); });
+  }
+  function camFallback(vi) {
+    var st = $('#view' + vi + ' .det-status');
+    $('#view' + vi).classList.add('has-photo');
+    st.textContent = 'Kamera ochilmadi (brauzer ruxsat bermadi). Rasm yuklash orqali davom eting.';
+    $('#view' + vi + ' input[type=file]').click();
+  }
+  function camFrame(ts) {
+    var video = $('#cam-video'), canvas = $('#cam-canvas');
+    var w = video.videoWidth, h = video.videoHeight;
+    if (w && h) {
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.hex = guideHex(w, h); }
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, w, h);
+      // har 300 ms da stikerlar rangini jonli ko'rsatish
+      if (!cam.live || ts - cam.lastSample > 300) {
+        cam.lastSample = ts;
+        var img = { w: w, h: h, data: ctx.getImageData(0, 0, w, h).data };
+        var s = D.sampleAll(img, cam.hex);
+        cam.live = { points: s.points, colors: D.classify(s.rgbs) };
+      }
+      drawGuide(ctx, cam.hex, 1, Math.max(3, w / 240));
+      var r = Math.max(7, w / 60);
+      cam.live.points.forEach(function (p, i) {
+        ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+        ctx.fillStyle = PAL[cam.live.colors[i]]; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.stroke();
+      });
+    }
+    cam.raf = requestAnimationFrame(camFrame);
+  }
+  function capture() {
+    var video = $('#cam-video');
+    var w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) return;
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var cx = c.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(video, 0, 0, w, h);
+    var ph = { img: { w: w, h: h, data: cx.getImageData(0, 0, w, h).data }, bitmap: makeBitmap(c, w, h), hex: guideHex(w, h), points: [], rgbs: [] };
+    var vi = cam.vi;
+    closeCamera();
+    showPhoto(vi, ph, 'Ranglar aniqlandi ✓ Xato bo‘lsa, qayta suratga oling.');
+  }
+  function closeCamera() {
+    cancelAnimationFrame(cam.raf);
+    if (cam.stream) cam.stream.getTracks().forEach(function (t) { t.stop(); });
+    cam.stream = null; cam.live = null;
+    $('#cam').hidden = true;
+    document.body.classList.remove('no-scroll');
+  }
 
   // ---------- Ranglardan 24 talik holat ----------
   function colorsFromViews(variant) {
@@ -514,6 +581,8 @@
     buildPalette();
     buildEditor(0); buildEditor(1);
     setupPhoto(0); setupPhoto(1);
+    $('#cam-shot').addEventListener('click', capture);
+    $('#cam-close').addEventListener('click', closeCamera);
     player = new R.Renderer($('#player'));
     demo = new R.Renderer($('#demo'));
     demo.setState(C.solvedState(SOLVED_SCHEME));
