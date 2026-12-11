@@ -213,7 +213,7 @@
     }
     var q = mv.quarter === 3 ? -1 : mv.quarter;
     var angle = -q * Math.PI / 2;
-    var dur = (mv.quarter === 2 ? 520 : 360) / this.speed;
+    var dur = (mv.quarter === 2 ? 1040 : 720) / this.speed;
     var t0 = null;
     this.anim = { axis: mv.axis, angle: angle, t: 0 };
     function ease(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }

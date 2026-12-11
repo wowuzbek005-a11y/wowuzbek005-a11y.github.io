@@ -82,11 +82,11 @@
     $$('#view' + vi + ' svg.editor polygon.st').forEach(function (p) {
       var k = +p.dataset.k, c = v.colors[k];
       p.setAttribute('fill', c ? PAL[c] : '#3a3a44');
-      p.classList.toggle('active', k === v.active);
       p.classList.toggle('empty', !c);
     });
     var filled = v.colors.filter(Boolean).length;
     $('#view' + vi + ' .count').textContent = filled + ' / 12';
+    if (photos && photos[vi] && photos[vi].hex) drawOverlay(vi);
   }
 
   // ---------- Palitra ----------
@@ -106,67 +106,131 @@
     $$('#palette .swatch').forEach(function (b) { b.classList.toggle('on', b.dataset.c === brush); });
   }
 
-  // ---------- Rasm yuklash va rangni rasmdan olish ----------
-  function rgbToHsv(r, g, b) {
-    r /= 255; g /= 255; b /= 255;
-    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
-    if (d) {
-      if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
-      h *= 60; if (h < 0) h += 360;
+  // ---------- Rasm yuklash va ranglarni avtomatik aniqlash ----------
+  var D = window.CubeDetect;
+  var DET_W = 360;    // aniqlash uchun kichraytirilgan rasm eni
+  var photos = [null, null]; // {img: {w,h,data}, hex, rgbs, points}
+  var HANDLES = ['T', 'UL', 'UR', 'C', 'LL', 'LR', 'B'];
+
+  function recolor() {
+    // Ikkala rasm bo'lsa — 24 ta rang birga (har bir rangdan 4 tadan), aks holda alohida
+    if (photos[0] && photos[1]) {
+      var all = D.classify(photos[0].rgbs.concat(photos[1].rgbs));
+      views[0].colors = all.slice(0, 12); views[1].colors = all.slice(12);
+    } else {
+      [0, 1].forEach(function (vi) { if (photos[vi]) views[vi].colors = D.classify(photos[vi].rgbs); });
     }
-    return [h, mx ? d / mx : 0, mx];
+    [0, 1].forEach(function (vi) { if (photos[vi]) { views[vi].active = 0; refreshEditor(vi); } });
   }
-  function classify(r, g, b) {
-    var hsv = rgbToHsv(r, g, b), h = hsv[0], s = hsv[1], v = hsv[2];
-    if (s < 0.22 && v > 0.45) return 'W';
-    if (s < 0.3 && v > 0.7) return 'W';
-    if (h < 14 || h >= 300) return 'R';
-    if (h < 38) return 'O';
-    if (h < 72) return 'Y';
-    if (h < 170) return 'G';
-    if (h < 260) return 'B';
-    return 'W'; // binafsha tus — odatda oq stiker soyada
+
+  function resample(vi) {
+    var ph = photos[vi];
+    var s = D.sampleAll(ph.img, ph.hex);
+    ph.points = s.points; ph.rgbs = s.rgbs;
   }
+
+  function drawOverlay(vi) {
+    var ph = photos[vi], box = $('#view' + vi), canvas = $('canvas.photo', box);
+    var ctx = canvas.getContext('2d');
+    var k = canvas.width / ph.img.w;
+    ctx.drawImage(ph.bitmap, 0, 0, canvas.width, canvas.height);
+    if (!ph.hex) return;
+    var hx = ph.hex;
+    function P(p) { return [p[0] * k, p[1] * k]; }
+    ctx.lineWidth = Math.max(2, canvas.width / 300);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.setLineDash([8, 6]);
+    [[hx.T, hx.UR, hx.LR, hx.B, hx.LL, hx.UL, hx.T], [hx.UL, hx.C, hx.UR], [hx.C, hx.B]].forEach(function (line) {
+      ctx.beginPath();
+      line.forEach(function (p, i) { var q = P(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    var r = Math.max(6, canvas.width / 70);
+    ph.points.forEach(function (p, i) {
+      var q = P(p), c = views[vi].colors[i];
+      ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2);
+      ctx.fillStyle = c ? PAL[c] : '#888'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.stroke();
+    });
+    HANDLES.forEach(function (key) {
+      var q = P(hx[key]);
+      ctx.beginPath(); ctx.arc(q[0], q[1], r * 0.9, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(30,144,255,0.85)'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    });
+  }
+
   function setupPhoto(vi) {
     var box = $('#view' + vi);
     var input = $('input[type=file]', box);
     var canvas = $('canvas.photo', box);
-    var ctx = canvas.getContext('2d', { willReadFrequently: true });
     input.addEventListener('change', function () {
       var f = input.files && input.files[0];
       if (!f) return;
       var img = new Image();
       img.onload = function () {
-        var maxW = 900, k = Math.min(1, maxW / img.width);
-        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        box.classList.add('has-photo');
+        // aniqlash uchun kichik nusxa
+        var w = DET_W, h = Math.round(img.height * DET_W / img.width);
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var cx = c.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(img, 0, 0, w, h);
+        var data = cx.getImageData(0, 0, w, h);
+        // ko'rsatish uchun nusxa
+        var dw = Math.min(900, img.width);
+        canvas.width = dw; canvas.height = Math.round(img.height * dw / img.width);
+        var bmp = document.createElement('canvas'); bmp.width = canvas.width; bmp.height = canvas.height;
+        bmp.getContext('2d').drawImage(img, 0, 0, bmp.width, bmp.height);
         URL.revokeObjectURL(img.src);
+        var ph = { img: { w: w, h: h, data: data.data }, bitmap: bmp, hex: null, points: [], rgbs: [] };
+        photos[vi] = ph;
+        box.classList.add('has-photo');
+        var st = $('.det-status', box);
+        st.textContent = 'Aniqlanmoqda…';
+        setTimeout(function () {
+          var r = D.detect(ph.img);
+          if (!r) {
+            st.textContent = 'Kubik topilmadi. Kubik rasm o‘rtasida, aniq ko‘rinadigan qilib qayta suratga oling.';
+            photos[vi] = null; drawPlain(canvas, bmp);
+            return;
+          }
+          ph.hex = r.hex;
+          resample(vi); recolor();
+          [0, 1].forEach(function (k) { if (photos[k] && photos[k].hex) drawOverlay(k); });
+          st.textContent = 'Ranglar aniqlandi ✓ Agar nuqtalar stikerlarga to‘g‘ri tushmasa, ko‘k burchaklarni surib to‘g‘rilang.';
+        }, 30);
       };
       img.src = URL.createObjectURL(f);
     });
-    canvas.addEventListener('click', function (e) {
-      var r = canvas.getBoundingClientRect();
-      var x = Math.round((e.clientX - r.left) / r.width * canvas.width);
-      var y = Math.round((e.clientY - r.top) / r.height * canvas.height);
-      // 9x9 atrofidagi o'rtacha rang
-      var d = ctx.getImageData(Math.max(0, x - 4), Math.max(0, y - 4), 9, 9).data, rs = 0, gs = 0, bs = 0, n = 0;
-      for (var i = 0; i < d.length; i += 4) { rs += d[i]; gs += d[i + 1]; bs += d[i + 2]; n++; }
-      var c = classify(rs / n, gs / n, bs / n);
-      var v = views[vi];
-      v.colors[v.active] = c;
-      v.active = (v.active + 1) % 12;
-      refreshEditor(vi);
-      flash(box, NAMES[c]);
+    // Ko'k burchak nuqtalarini surish (rangni o'zi aniqlaydi, bosish bilan bo'yalmaydi)
+    var drag = null;
+    function toImg(e) {
+      var r = canvas.getBoundingClientRect(), ph = photos[vi];
+      return [(e.clientX - r.left) / r.width * ph.img.w, (e.clientY - r.top) / r.height * ph.img.h];
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      var ph = photos[vi]; if (!ph || !ph.hex) return;
+      var p = toImg(e), best = null, bd = Infinity;
+      HANDLES.forEach(function (key) {
+        var q = ph.hex[key], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (d < bd) { bd = d; best = key; }
+      });
+      var rect = canvas.getBoundingClientRect();
+      if (bd > ph.img.w * 0.08 * (rect.width < 400 ? 1.4 : 1)) return;
+      drag = best; canvas.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var ph = photos[vi]; ph.hex[drag] = toImg(e);
+      resample(vi); drawOverlay(vi);
+    });
+    canvas.addEventListener('pointerup', function () {
+      if (!drag) return;
+      drag = null; recolor();
+      [0, 1].forEach(function (k) { if (photos[k] && photos[k].hex) drawOverlay(k); });
     });
   }
-  function flash(box, text) {
-    var el = $('.picked', box);
-    el.textContent = 'Tanlandi: ' + text;
-    el.classList.add('show');
-    clearTimeout(el._t);
-    el._t = setTimeout(function () { el.classList.remove('show'); }, 900);
-  }
+  function drawPlain(canvas, bmp) { canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height); }
 
   // ---------- Ranglardan 24 talik holat ----------
   function colorsFromViews(variant) {
@@ -355,7 +419,7 @@
       if (!playing) return;
       next(function (ok) {
         if (!ok) { playing = false; updatePlayer(); return; }
-        setTimeout(loop, 250 / player.speed);
+        setTimeout(loop, 500 / player.speed);
       });
     })();
   }
@@ -440,8 +504,8 @@
       setTimeout(function () {
         if (tok !== demoToken) return;
         demo.arrow = null;
-        demo.animate(moves[i], function () { i++; setTimeout(step, 120); });
-      }, 380 / demo.speed);
+        demo.animate(moves[i], function () { i++; setTimeout(step, 240); });
+      }, 760 / demo.speed);
     })();
   }
 
@@ -465,7 +529,12 @@
     });
     $('#btn-solved').addEventListener('click', function () { fillViewsFromState(C.solvedState(SOLVED_SCHEME)); });
     $('#btn-clear').addEventListener('click', function () {
-      views.forEach(function (v, i) { v.colors.fill(null); v.active = 0; refreshEditor(i); });
+      photos = [null, null];
+      views.forEach(function (v, i) {
+        v.colors.fill(null); v.active = 0; refreshEditor(i);
+        $('#view' + i).classList.remove('has-photo');
+        $('#view' + i + ' input[type=file]').value = '';
+      });
     });
     $('#btn-next').addEventListener('click', function () { playing = false; next(); });
     $('#btn-prev').addEventListener('click', function () { playing = false; prev(); });
