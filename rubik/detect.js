@@ -244,13 +244,15 @@
   }
 
   var REF_HUE = { R: 355, O: 24, Y: 52, G: 125, B: 208 };
+  var MIN_SAT = { R: 0.42, O: 0.42, Y: 0.32, G: 0.32, B: 0.58 };
   var COLS = ['W', 'Y', 'R', 'O', 'G', 'B'];
   function hueDist(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
   function cost(rgb, c) {
     var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]), h = hsv[0], s = hsv[1], v = hsv[2];
-    if (c === 'W') return Math.max(0, s - 0.08) * 9 + Math.max(0, 0.45 - v) * 4;
+    // Oq stiker soyada ko'kimtir ko'rinadi (tusi ko'k bilan bir xil), farqi — to'yinganlikda
+    if (c === 'W') return Math.max(0, s - 0.2) * 7 + Math.max(0, 0.4 - v) * 4;
     var hd = hueDist(h, REF_HUE[c]) / 22;
-    return hd * hd + Math.max(0, 0.42 - s) * 8 + Math.max(0, 0.3 - v) * 4;
+    return hd * hd + Math.max(0, MIN_SAT[c] - s) * 9 + Math.max(0, 0.3 - v) * 4;
   }
 
   // Vengriya algoritmi (kvadrat matritsa, minimal xarajat)
