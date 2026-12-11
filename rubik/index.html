@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2×2 Kubik Rubikni yig‘ishni o‘rganing</title>
+<meta name="description" content="2×2 Kubik Rubik yechuvchi: kubikning ikki tomonini rasmga oling, ranglarni kiriting va bosqichma-bosqich yig‘ishni o‘rganing.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1>2×2 Kubik Rubikni yig‘ishni o‘rganing</h1>
+    <p>Kubikni ikki tomondan rasmga oling, ranglarni kiriting — sayt sizga har bir harakatni 3D animatsiya bilan ko‘rsatib, yig‘ishni o‘rgatadi.</p>
+    <nav><a href="#input">1. Ranglarni kiritish</a><a href="#result">2. Yechim</a><a href="#learn">3. Formulalar</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="input" class="card">
+    <h2>1. Kubikni ikki tomondan rasmga oling</h2>
+    <ol class="howto">
+      <li><b>1-rasm:</b> kubikni stolga qo‘ying, tepa tomoni va oldidagi ikki tomoni ko‘rinsin (burchagi sizga qarab).</li>
+      <li><b>2-rasm:</b> kubikni boshi bilan pastga ag‘daring — avval ko‘rinmagan 3 ta tomon (pasti va orqadagi ikki tomon) ko‘rinsin.</li>
+      <li>Rasmni yuklang va har bir stikerni bosing — rang avtomatik aniqlanadi. Yoki pastdagi rangni tanlab, kubik chizmasidagi kataklarni bo‘yang.</li>
+    </ol>
+
+    <div class="palette-row">
+      <span class="muted">Rang tanlang:</span>
+      <div id="palette"></div>
+    </div>
+
+    <div class="views">
+      <div class="view" id="view0">
+        <div class="view-head"><h3>1-rasm</h3><span class="count">0 / 12</span></div>
+        <label class="upload btn">📷 Rasm yuklash<input type="file" accept="image/*" capture="environment"></label>
+        <div class="photo-box">
+          <canvas class="photo"></canvas>
+          <div class="picked"></div>
+          <p class="photo-tip">Rasmdagi stikerni bosing → ajratilgan katakka rang tushadi</p>
+        </div>
+        <svg class="editor" viewBox="-4.2 -4.4 8.4 8.8"></svg>
+        <p class="muted small">Tepa, chap-old va o‘ng-old tomonlar. Oq chiziqli katak — navbatdagi katak.</p>
+      </div>
+      <div class="view" id="view1">
+        <div class="view-head"><h3>2-rasm</h3><span class="count">0 / 12</span></div>
+        <label class="upload btn">📷 Rasm yuklash<input type="file" accept="image/*" capture="environment"></label>
+        <div class="photo-box">
+          <canvas class="photo"></canvas>
+          <div class="picked"></div>
+          <p class="photo-tip">Rasmdagi stikerni bosing → ajratilgan katakka rang tushadi</p>
+        </div>
+        <svg class="editor" viewBox="-4.2 -4.4 8.4 8.8"></svg>
+        <p class="muted small">Ag‘darilgandan keyingi tepa, chap va o‘ng tomonlar.</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btn-solve" class="btn primary big">🧩 Yechimni ko‘rsat</button>
+      <button id="btn-example" class="btn">🎲 Namuna: aralash kubik</button>
+      <button id="btn-solved" class="btn">Yig‘ilgan kubik</button>
+      <button id="btn-clear" class="btn ghost">Tozalash</button>
+    </div>
+    <div id="error" class="error"></div>
+  </section>
+
+  <section id="result" class="card" hidden>
+    <h2>2. Bosqichma-bosqich yechim</h2>
+    <div class="tabs">
+      <button class="mode-tab on" data-mode="learn">📘 O‘rganish usuli (3 bosqich)</button>
+      <button class="mode-tab" data-mode="fast">⚡ Eng qisqa yo‘l</button>
+    </div>
+    <p id="hold" class="hold"></p>
+    <div class="player-grid">
+      <div class="player-col">
+        <canvas id="player"></canvas>
+        <div id="now" class="now"></div>
+        <div class="progress"><div id="bar"></div></div>
+        <div class="controls">
+          <button id="btn-start" class="btn" title="Boshiga">⏮</button>
+          <button id="btn-prev" class="btn" title="Orqaga">◀</button>
+          <button id="btn-next" class="btn primary" title="Keyingi harakat">Keyingi ▶</button>
+          <button id="btn-end" class="btn" title="Oxiriga">⏭</button>
+          <button id="btn-play" class="btn">▶ Avtomatik</button>
+        </div>
+        <div class="controls small">
+          <span id="progress" class="muted">0 / 0</span>
+          <label class="muted">Tezlik <input id="speed" type="range" min="0.4" max="2.5" step="0.1" value="1"></label>
+          <button id="btn-view" class="btn ghost small">Ko‘rinishni tiklash</button>
+        </div>
+        <p class="muted small">Kubikni sichqoncha yoki barmoq bilan aylantirib ko‘rish mumkin. ← → tugmalari ham ishlaydi.</p>
+      </div>
+      <div id="steps" class="steps"></div>
+    </div>
+  </section>
+
+  <section id="learn" class="card">
+    <h2>3. Formulalarni o‘rganing va yodlang</h2>
+    <p>Kubik yechish formulalari harflar bilan yoziladi. Har bir harf — bitta tomonni burish. Kubikni doim <b>bir xil ushlang</b>: tepa — <b>U</b>, sizga qaragan tomon — <b>F</b>, o‘ng tomon — <b>R</b>. «Soat strelkasi bo‘yicha» — o‘sha tomonga to‘g‘ridan qaraganda.</p>
+    <div id="notation" class="notation"></div>
+
+    <div id="demo-wrap" class="demo-wrap">
+      <canvas id="demo"></canvas>
+      <div id="demo-cap" class="demo-cap muted">Harf yoki formula ustidagi «Ko‘rsat» tugmasini bosing.</div>
+    </div>
+
+    <div class="method">
+      <h3>Qatlamma-qatlam usuli (boshlovchilar uchun)</h3>
+      <ol>
+        <li><b>Pastki qatlam.</b> Bir rangni (masalan, oq) tanlang va 4 ta burchakni pastga yig‘ing. Yon tomonlardagi ranglar ham mos kelishi kerak. Formula shart emas — mashq qiling. Burchak tepada bo‘lsa, uni joyining ustiga qo‘yib, <span class="mv">R U R' U'</span> ni burchak to‘g‘ri tushguncha takrorlang.</li>
+        <li><b>Tepani bir rangga keltirish (OLL).</b> Kubikni pastki qatlam pastda qolgan holda ushlang. Tepadagi shaklga qarab 7 ta formuladan birini bajaring. Eng oddiy yo‘l: faqat <b>Sune</b> ni yodlang va kerak bo‘lsa 2–3 marta takrorlang.</li>
+        <li><b>Burchaklarni joyiga qo‘yish (PLL).</b> Yon tomonlarda «faralar» (bir xil rangli juftlik) bormi? Bor bo‘lsa — faralarni chapga qo‘yib <b>T-perm</b>, yo‘q bo‘lsa — <b>Y-perm</b>. Oxirida tepani burib joyiga keltiring.</li>
+      </ol>
+    </div>
+    <div id="algs"></div>
+  </section>
+</main>
+<footer class="wrap muted small">2×2 Kubik Rubik o‘quv sayti · Barcha hisob-kitoblar brauzeringizda bajariladi, rasmlar hech qayerga yuborilmaydi.</footer>
+
+<script src="cube.js"></script>
+<script src="render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
