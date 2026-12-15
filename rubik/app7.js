@@ -316,9 +316,9 @@
 
   // ---------- Yechim va pleyer ----------
   var STAGES = {
-    parity: { title: 'Tayyorlov: paritet', text: 'Ba’zi qirra bo‘laklari juft-juft almashgan holatda (paritet). Buni bitta ichki qatlamni burish bilan oldindan tuzatamiz.' },
-    centers: { title: '1-bosqich: Markazlar', text: 'Har bir tomonning o‘rtasidagi 5×5 markazni bir rangga keltiramiz. Har bir blok — <b>kommutator</b> [A, B] = A B A’ B’: bir yo‘la 3, 6 yoki 12 ta markaz bo‘lagini joyiga qo‘yadi, boshqa hech narsani buzmaydi. Ba’zan oldidan <b>sozlash</b> harakati va oxirida uni <b>qaytarish</b> bor.' },
-    pairing: { title: '2-bosqich: Qirralarni juftlash', text: 'Har bir qirradagi 5 ta bo‘lakni o‘rtadagi bo‘lak (midge) rangiga moslab bir qatorga yig‘amiz — 12 ta «katta qirra» hosil bo‘ladi. Kommutatorlar markazlarni buzmaydi.' },
+    centers: { title: '1-bosqich: Markazlar', text: 'Har bir tomonning o‘rtasidagi 5×5 markazni bir rangga keltiramiz. Bu bosqichda qirra va burchaklar aralashib ketsa ham mayli — ular keyingi bosqichlarda yig‘iladi. Shuning uchun qisqa formulalar ishlatiladi: bitta qatlamni burish, <b>X Y X’</b> (qatlamni olib chiqib, burib, qaytarish) yoki <b>X Y X’ Y’</b>.' },
+    parity: { title: 'Paritet', text: 'Ba’zan bitta qirrada ikki bo‘lak teskari joylashib qoladi va uni oddiy formulalar bilan tuzatib bo‘lmaydi. Buning uchun maxsus paritet formulasi (15 harakat) bajariladi — u markazlarni buzmaydi.' },
+    pairing: { title: '2-bosqich: Qirralarni juftlash', text: 'Har bir qirradagi 5 ta bo‘lakni o‘rtadagi bo‘lak rangiga moslab bir qatorga yig‘amiz — 12 ta «katta qirra» hosil bo‘ladi. Asosiy usul: <b>ichki qatlamni burish → tashqi tomonlar bilan bo‘lakni almashtirish → ichki qatlamni qaytarish</b> (markazlar joyiga qaytadi).' },
     three: { title: '3-bosqich: 3×3 kabi yig‘ish', text: 'Endi 7×7 xuddi katta 3×3 kubik: faqat tashqi tomonlarni burib yig‘amiz. Bu qism eng qisqa yo‘l bilan (Kociemba algoritmi, ~20 harakat) hisoblangan.' }
   };
   var player = null, demo = null, plan = null, pos = 0, playing = false;
@@ -335,7 +335,7 @@
     return '<b>' + t + '</b> — ' + layer.charAt(0).toUpperCase() + layer.slice(1) + ' ' + how + ' buring <span class="muted">(' + col + face.toLowerCase() + ' tomonga qarab turib)</span>';
   }
 
-  function buildPlan() {
+  function prepState() {
     var fs = findState();
     if (fs.error) return { error: fs.error };
     var state = fs.state;
@@ -343,7 +343,9 @@
     if (fs.rot.some(Boolean)) {
       fs.rot.forEach(function (r, i) { if (r) faces[i].colors = rotArr4(faces[i].colors, r); refreshFace(i); });
     }
-    var r = cube.solveFast(state, { solve3: function (f) { return window.Cube.fromString(f).solve(); } });
+    return { state: state, rotated: rotated };
+  }
+  function buildPlan(state, rotated, r) {
     if (!r.solved) return { error: 'Yechim topilmadi — ranglarni tekshiring.' };
     var items = [], blocks = [], stages = [];
     r.stages.forEach(function (st) {
@@ -404,7 +406,7 @@
         html += '<button class="chip part-' + it.part + (i < pos ? ' done' : '') + (i === pos ? ' cur' : '') + '" data-i="' + i + '">' + cube.fmt(it.move) + '</button>';
       }
       html += '</div>';
-      if (b.comm) html += '<div class="legend small"><span class="lg s">sozlash</span><span class="lg c">kommutator ' + b.alg + '</span><span class="lg u">qaytarish</span></div>';
+      if (b.comm) html += '<div class="legend small">' + (b.setup.length ? '<span class="lg s">sozlash</span>' : '') + '<span class="lg c">formula ' + b.alg + '</span>' + (b.setup.length ? '<span class="lg u">qaytarish</span>' : '') + '</div>';
       blk.innerHTML = html;
       $$('.chip', blk).forEach(function (c) { c.addEventListener('click', function () { jump(+c.dataset.i); }); });
       $('#now').innerHTML = '<span class="step-n">' + (pos + 1) + '-harakat:</span> ' + moveText(cur.move);
@@ -441,16 +443,38 @@
       next(function (ok) { if (!ok) { playing = false; updatePlayer(); return; } setTimeout(loop, 500 / player.speed); });
     })();
   }
-  var solverReady = false;
-  function solve() {
-    var err = $('#error'); err.textContent = '';
-    var btn = $('#btn-solve');
-    if (!solverReady) {
-      btn.disabled = true; err.innerHTML = '<span class="muted">⏳ Hisoblanmoqda… (birinchi marta bir necha soniya)</span>';
-      setTimeout(function () { window.Cube.initSolver(); cube.libs(); solverReady = true; btn.disabled = false; solve(); }, 60);
-      return;
+  var worker = null, reqId = 0;
+  function solveInline(state) {
+    if (!cube._k) { window.Cube.initSolver(); cube._k = 1; }
+    return cube.solveFast(state, { solve3: function (f) { return window.Cube.fromString(f).solve(); } });
+  }
+  function runSolver(state, cb) {
+    if (!worker && window.Worker && location.protocol !== 'file:') {
+      try { worker = new Worker('solver7.js?v=11'); } catch (e) { worker = false; }
     }
-    var p = buildPlan();
+    if (!worker) { setTimeout(function () { cb(solveInline(state)); }, 60); return; }
+    var id = ++reqId;
+    worker.onmessage = function (e) {
+      if (e.data.id !== id) return;
+      if (e.data.error) { worker = false; cb(solveInline(state)); return; }
+      cb(e.data.result);
+    };
+    worker.onerror = function () { worker = false; cb(solveInline(state)); };
+    worker.postMessage({ id: id, state: state });
+  }
+  function solve() {
+    var err = $('#error'), btn = $('#btn-solve');
+    err.textContent = '';
+    var ps = prepState();
+    if (ps.error) { err.innerHTML = '⚠️ ' + ps.error; return; }
+    btn.disabled = true; err.innerHTML = '<span class="muted">⏳ Eng qisqa yo‘l qidirilmoqda… (bir necha soniya, birinchi marta biroz uzoqroq)</span>';
+    runSolver(ps.state, function (r) {
+      btn.disabled = false; err.textContent = '';
+      solveNow(buildPlan(ps.state, ps.rotated, r));
+    });
+  }
+  function solveNow(p) {
+    var err = $('#error');
     if (p.error) { err.innerHTML = '⚠️ ' + p.error; return; }
     plan = p; pos = 0; playing = false;
     $('#result').hidden = false;
