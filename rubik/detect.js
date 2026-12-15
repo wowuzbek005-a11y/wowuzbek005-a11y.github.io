@@ -327,5 +327,5 @@
     return { points: pts, rgbs: pts.map(function (p) { return sampleColor(img, p, r); }) };
   }
 
-  root.CubeDetect = { modelHex: modelHex, detect: detect, sampleAll: sampleAll, classify: classify, stickerPoints: stickerPoints };
+  root.CubeDetect = { modelHex: modelHex, detect: detect, sampleAll: sampleAll, classify: classify, stickerPoints: stickerPoints, sampleColor: sampleColor };
 })(typeof window !== 'undefined' ? window : module.exports);

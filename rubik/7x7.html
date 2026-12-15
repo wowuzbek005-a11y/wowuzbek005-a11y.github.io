@@ -6,27 +6,27 @@
 <title>7×7 Kubik Rubikni yig‘ishni o‘rganing</title>
 <meta name="claude:search" content="Uzbek-language 7x7 Rubik's cube solver and tutor. Photograph two sides of the cube with a live camera guide (or paint the 294 stickers by hand), then follow an animated 3D step-by-step solution grouped into stages: centers, middle edges, wing pairing and corners, each built from commutator blocks. Includes a notation guide for inner-layer and wide moves and a formula trainer.">
 <meta name="description" content="7×7 Kubik Rubik yechuvchi: kubikni ikki tomondan rasmga oling va bosqichma-bosqich yig‘ishni o‘rganing.">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="hero">
   <div class="wrap">
     <p class="crumbs"><a href="./">← 2×2 kubik</a></p>
     <h1>7×7 Kubik Rubikni yig‘ishni o‘rganing</h1>
-    <p>Kubikni ikki tomondan rasmga oling — sayt 294 ta stiker rangini aniqlaydi va yig‘ishni bosqichma-bosqich 3D animatsiya bilan ko‘rsatadi.</p>
+    <p>Kubikning 6 ta tomonini alohida rasmga oling — sayt 294 ta stiker rangini aniqlaydi va yig‘ishni bosqichma-bosqich 3D animatsiya bilan ko‘rsatadi.</p>
     <nav><a href="#input">1. Ranglarni kiritish</a><a href="#result">2. Yechim</a><a href="#learn">3. Usul va formulalar</a></nav>
   </div>
 </header>
 
 <main class="wrap">
   <section id="input" class="card">
-    <h2>1. Kubikni ikki tomondan rasmga oling</h2>
+    <h2>1. Kubikning 6 ta tomonini rasmga oling</h2>
     <ol class="howto">
-      <li><b>1-rasm:</b> tepa tomoni va oldidagi ikki tomoni ko‘rinsin (burchagi sizga qarab).</li>
-      <li><b>2-rasm:</b> kubikni boshi bilan pastga ag‘daring — qolgan 3 tomon ko‘rinsin.</li>
-      <li><b>«Kamera»</b> ni bosing va kubikni shtrix chiziqlar ichiga joylang. 7×7 da kataklar mayda — <b>yorug‘ joyda</b>, kubikni kameraga yaqin tutib suratga oling.</li>
-      <li>Chiziqlar mos tushmasa, <b>ko‘k burchak nuqtalarini</b> surib to‘g‘rilang. Xato rangni pastdagi rangni tanlab chizmadagi katakni bosib tuzating.</li>
-      <li>Har bir rangdan aynan <b>49 tadan</b> bo‘lishi kerak.</li>
+      <li>Kubikning <b>har bir tomonini alohida</b>, to‘g‘ridan (qiyshaytirmasdan) suratga oling — jami 6 ta rasm.</li>
+      <li>Tartib muhim: avval <b>Old</b>, keyin kubikni chapga burib <b>O‘ng</b>, <b>Orqa</b>, <b>Chap</b>; oxirida <b>Tepa</b> va <b>Past</b>. Har bir kartochkada qanday ushlash yozilgan.</li>
+      <li><b>«Kamera»</b> ni bosing — ekranda 7×7 shtrix to‘r chiqadi. Tomonni to‘r ichiga joylang: har bir katakdagi nuqta rangni jonli ko‘rsatadi. Yorug‘ joyda oling.</li>
+      <li>To‘r tomon chetiga to‘g‘ri tushmasa, <b>4 ta ko‘k burchak nuqtasini</b> surib to‘g‘rilang. Xato rangni pastdagi rangni tanlab katakni bosib tuzating.</li>
+      <li>Rasm yon tomonga burilib qolsa — <b>«⟳ Burish»</b>. Unutsangiz ham sayt o‘zi to‘g‘ri burilishni topishga harakat qiladi.</li>
     </ol>
 
     <div class="palette-row">
@@ -34,22 +34,7 @@
       <div id="palette"></div>
     </div>
 
-    <div class="views">
-      <div class="view" id="view0">
-        <div class="view-head"><h3>1-rasm</h3><span class="count">0 / 147</span></div>
-        <div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm yuklash<input type="file" accept="image/*"></label></div>
-        <div class="photo-box"><canvas class="photo"></canvas><p class="photo-tip det-status"></p></div>
-        <svg class="editor big7"></svg>
-        <p class="muted small">Tepa, chap-old va o‘ng-old tomonlar.</p>
-      </div>
-      <div class="view" id="view1">
-        <div class="view-head"><h3>2-rasm</h3><span class="count">0 / 147</span></div>
-        <div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm yuklash<input type="file" accept="image/*"></label></div>
-        <div class="photo-box"><canvas class="photo"></canvas><p class="photo-tip det-status"></p></div>
-        <svg class="editor big7"></svg>
-        <p class="muted small">Ag‘darilgandan keyingi tepa, chap va o‘ng tomonlar.</p>
-      </div>
-    </div>
+    <div id="faces" class="views faces"></div>
 
     <div class="actions">
       <button id="btn-solve" class="btn primary big">🧩 Yechimni ko‘rsat</button>
@@ -121,9 +106,9 @@
 </div>
 <video id="cam-video" playsinline muted hidden></video>
 
-<script src="nxn.js?v=7"></script>
-<script src="detect.js?v=7"></script>
-<script src="render-nxn.js?v=7"></script>
-<script src="app7.js?v=7"></script>
+<script src="nxn.js?v=8"></script>
+<script src="detect.js?v=8"></script>
+<script src="render-nxn.js?v=8"></script>
+<script src="app7.js?v=8"></script>
 </body>
 </html>
