@@ -141,6 +141,11 @@
   Cube.prototype.parse = function (s) {
     var N = this.N;
     return s.replace(/[()\[\],]/g, ' ').trim().split(/\s+/).filter(Boolean).map(function (t) {
+      var bl = /^(\d+)-(\d+)([URFDLB])(2|'|’|2'|)$/.exec(t);
+      if (bl) {
+        var ls = []; for (var a = +bl[1]; a <= +bl[2]; a++) ls.push(a);
+        return { f: bl[3], layers: ls, q: bl[4] === '2' || bl[4] === "2'" ? 2 : (bl[4] ? 3 : 1) };
+      }
       var m = /^(\d*)([URFDLB])(w?)(2|'|’|2'|)$/.exec(t);
       if (!m) throw new Error('Nomaʼlum harakat: ' + t);
       var k = m[1] ? +m[1] : (m[3] ? 2 : 1);
@@ -152,14 +157,15 @@
   };
   // Inson uchun qulay yozuv: o'rtadan uzoq qatlamlar qarama-qarshi tomondan yoziladi
   Cube.prototype.fmt = function (mv) {
-    var N = this.N, f = mv.f, layers = mv.layers.slice(), q = mv.q;
+    var N = this.N, f = mv.f, layers = mv.layers.slice().sort(function (a, b) { return a - b; }), q = mv.q;
     var half = (N + 1) / 2;
-    if (layers.length === 1 && layers[0] > half) {
-      f = OPP[f]; layers = [N + 1 - layers[0]]; q = 4 - q;
+    if (layers[0] > half || (layers[0] === half && layers.length > 1)) {
+      f = OPP[f]; layers = layers.map(function (l) { return N + 1 - l; }).sort(function (a, b) { return a - b; }); q = 4 - q;
     }
     var suf = q === 2 ? '2' : q === 3 ? "'" : '';
     if (layers.length === 1) return (layers[0] > 1 ? layers[0] : '') + f + suf;
-    var mx = Math.max.apply(null, layers);
+    var mn = layers[0], mx = layers[layers.length - 1];
+    if (mn > 1) return mn + '-' + mx + f + suf; // bir nechta ichki qatlam birga, masalan 2-3R
     return (mx > 2 ? mx : '') + f + 'w' + suf;
   };
   Cube.prototype.invert = function (mv) { return { f: mv.f, layers: mv.layers.slice(), q: mv.q === 2 ? 2 : 4 - mv.q }; };
@@ -412,6 +418,182 @@
       stages.push({ id: o.id, blocks: blocks });
     });
     var ok = state.every(function (x, i) { return x === target[i]; });
+    return { stages: stages, solved: ok, scheme: scheme };
+  };
+
+
+  // ================= Tez yechuvchi (reduksiya) =================
+  // 1) markazlar va 2) qirra juftlash: blok-kommutatorlar kutubxonasidan ochko'z (greedy) tanlov,
+  // 3) 3x3 bosqich: Kociemba ikki fazali algoritmi (tashqi kutubxona, opts.solve3 orqali).
+  Cube.prototype.compose = function (moves) {
+    var S = this.size, P = new Int16Array(S), i, self = this;
+    for (i = 0; i < S; i++) P[i] = i;
+    moves.forEach(function (m) { var p = self.perm(m); for (var k = 0; k < S; k++) P[k] = p[P[k]]; });
+    return P;
+  };
+  // [M1 M2 M1', M3] ko'rinishidagi kommutatorlar; faqat ok(i) stikerlarini siljitadiganlari olinadi
+  Cube.prototype.genBases = function (ok, m1Sets, m2Sets, m3Sets) {
+    var self = this, out = {}, list = [], S = this.size;
+    'RUF'.split('').forEach(function (f1) { m1Sets.forEach(function (l1) { [1, 2, 3].forEach(function (q1) {
+      'RUF'.split('').forEach(function (f2) { if (f2 === f1) return;
+        m2Sets.forEach(function (s2) { [1, 2, 3].forEach(function (q2) { m3Sets.forEach(function (s3) {
+          if (s2.some(function (x) { return s3.indexOf(x) >= 0; })) return;
+          [1, 2, 3].forEach(function (q3) {
+            var M1 = { f: f1, layers: l1, q: q1 }, M2 = { f: f2, layers: s2, q: q2 }, M3 = { f: f2, layers: s3, q: q3 };
+            var seq = [M1, M2, self.invert(M1), M3, M1, self.invert(M2), self.invert(M1), self.invert(M3)];
+            var P = self.compose(seq), from = [], to = [], good = true;
+            for (var i = 0; i < S; i++) if (P[i] !== i) { if (!ok(i)) { good = false; break; } from.push(i); to.push(P[i]); }
+            if (!good || !from.length) return;
+            var key = from.join(',') + '>' + to.join(',');
+            if (out[key]) return;
+            out[key] = 1;
+            list.push({ seq: seq, from: Int16Array.from(from), to: Int16Array.from(to) });
+          });
+        }); }); });
+      });
+    }); }); });
+    return list;
+  };
+  Cube.prototype.setups1 = function () {
+    var S = this.size, id = new Int16Array(S), self = this;
+    for (var i = 0; i < S; i++) id[i] = i;
+    var res = [{ moves: [], sinv: id }];
+    this.basicMoves().forEach(function (m) {
+      var p = self.perm(m), pi = new Int16Array(S);
+      for (var k = 0; k < S; k++) pi[p[k]] = k;
+      res.push({ moves: [m], sinv: pi });
+    });
+    return res;
+  };
+  // ikki harakatli sozlashlar (tashqi + istalgan qatlam): ochko'z qidiruv to'xtab qolganda ishlatiladi
+  Cube.prototype.setups2 = function () {
+    if (this._setups2) return this._setups2;
+    var S = this.size, self = this, res = [];
+    this.outerMoves().forEach(function (a) {
+      self.basicMoves().forEach(function (b) {
+        if (self.normalize(a).f === self.normalize(b).f) return;
+        var mv = [a, b], P = self.compose(mv), pi = new Int16Array(S);
+        for (var k = 0; k < S; k++) pi[P[k]] = k;
+        res.push({ moves: mv, sinv: pi });
+      });
+    });
+    return (this._setups2 = res);
+  };
+  Cube.prototype.greedy = function (state, target, bases, setups0) {
+    var self = this, blocks = [], guard = 0, setups = setups0, wide = false;
+    while (guard++ < 400) {
+      var best = null, bestScore = 0;
+      for (var bi = 0; bi < bases.length; bi++) {
+        var b = bases[bi], n = b.from.length, bc = b.seq.length;
+        for (var si = 0; si < setups.length; si++) {
+          var su = setups[si], inv = su.sinv, g = 0;
+          for (var k = 0; k < n; k++) {
+            var x = inv[b.from[k]], y = inv[b.to[k]], v = state[x];
+            g += (v === target[y]) - (v === target[x]);
+          }
+          if (g <= 0) continue;
+          var sc = g / (bc + 2 * su.moves.length);
+          if (sc > bestScore) { bestScore = sc; best = { b: b, su: su }; }
+        }
+      }
+      if (!best) {
+        if (wide) break;
+        wide = true; setups = setups0.concat(this.setups2()); continue;
+      }
+      var setup = best.su.moves, comm = { alg: best.b.seq.map(function (m) { return self.fmt(m); }).join(' '), moves: best.b.seq };
+      var mv = setup.concat(best.b.seq, this.invertSeq(setup));
+      state = this.applyAll(state, mv);
+      blocks.push({ setup: setup, comm: comm, moves: mv });
+    }
+    return { state: state, blocks: blocks };
+  };
+  Cube.prototype.isMidge = function (i) {
+    var s = this.stickers[i];
+    return s.kind === 'edge' && s.cubie.filter(function (x) { return x === 0; }).length === 1;
+  };
+  Cube.prototype.pairTarget = function (state, scheme) {
+    var self = this, c = this.c, tg = this.solved(scheme);
+    this.stickers.forEach(function (s, i) {
+      if (s.kind !== 'edge' || self.isMidge(i)) return;
+      var mc = s.cubie.map(function (x) { return Math.abs(x) === c ? x : 0; });
+      tg[i] = state[self.find(mc, s.normal)];
+    });
+    return tg;
+  };
+  Cube.prototype.libs = function () {
+    if (this._libs) return this._libs;
+    var self = this, N = this.N, h = (N + 1) / 2, sets = [];
+    for (var a = 2; a < h; a++) for (var b = a; b < h; b++) {
+      var l = []; for (var k = a; k <= b; k++) l.push(k);
+      sets.push(l, l.map(function (x) { return N + 1 - x; }));
+    }
+    sets.push([h]);
+    var outer = [[1], [N]];
+    this._libs = {
+      centers: this.genBases(function (i) { return self.stickers[i].kind === 'center'; }, outer, sets, sets),
+      wings: this.genBases(function (i) { return self.stickers[i].kind === 'edge' && !self.isMidge(i); }, outer, outer.concat(sets), outer.concat(sets)),
+      setups: this.setups1()
+    };
+    return this._libs;
+  };
+  // opts.solve3(facelets) -> "R U2 F' ..." (Kociemba). facelets: URFDLB tartibida 54 harf.
+  Cube.prototype.solveFast = function (state, opts) {
+    var self = this, N = this.N, c = this.c;
+    var scheme = this.schemeOf(state), solvedT = this.solved(scheme);
+    var libs = this.libs(), stages = [];
+    // 0) qirra bo'laklari (wing) orbitalarining juftligi: juftlash maqsadiga nisbatan toq bo'lsa — ichki qatlamni burish
+    var par = [];
+    this.comms.filter(function (cm) { return cm.type === 'wing'; }).forEach(function (cm) {
+      var orb = self.orbits[self.orbitOf[cm.b]];
+      var tg = self.pairTarget(state, scheme);
+      var pos = {}; orb.forEach(function (x, i) { pos[x] = i; });
+      var used = {}, perm = orb.map(function (x) {
+        var sig = self.sig(state, x);
+        for (var i = 0; i < orb.length; i++) { var y = orb[i]; if (!used[y] && self.sig(tg, y) === sig) { used[y] = true; return pos[y]; } }
+        return -1;
+      });
+      if (perm.indexOf(-1) < 0 && parity(perm)) {
+        var s = self.stickers[cm.b], idx = s.row === 0 || s.row === N - 1 ? s.col : s.row;
+        var mv = { f: 'R', layers: [Math.min(idx, N - 1 - idx) + 1], q: 1 };
+        par.push(mv); state = self.apply(state, mv);
+      }
+    });
+    stages.push({ id: 'parity', blocks: par.length ? [{ moves: par }] : [] });
+    // 1) markazlar
+    var r = this.greedy(state, solvedT, libs.centers, libs.setups);
+    state = r.state;
+    var cblocks = r.blocks;
+    this.comms.filter(function (cm) { return cm.type === 'center'; }).forEach(function (cm) {
+      if (!cm.moves) cm.moves = self.parse(cm.alg);
+      if (!cm.tbl) cm.tbl = self.setupTable(cm, self.basicMoves());
+      var rr = self.solveOrbit(state, solvedT, cm, cm.tbl); state = rr.state; cblocks = cblocks.concat(rr.blocks);
+    });
+    stages.push({ id: 'centers', blocks: cblocks });
+    // 2) qirralarni juftlash (o'rta qirra bo'lagiga moslab)
+    var pt = this.pairTarget(state, scheme);
+    r = this.greedy(state, pt, libs.wings, libs.setups);
+    state = r.state;
+    var wblocks = r.blocks;
+    this.comms.filter(function (cm) { return cm.type === 'wing'; }).forEach(function (cm) {
+      if (!cm.moves) cm.moves = self.parse(cm.alg);
+      if (!cm.tbl) cm.tbl = self.setupTable(cm, self.basicMoves());
+      var rr = self.solveOrbit(state, pt, cm, cm.tbl); state = rr.state; wblocks = wblocks.concat(rr.blocks);
+    });
+    stages.push({ id: 'pairing', blocks: wblocks });
+    // 3) 3x3 kabi
+    var faceOf = {}; FACES.forEach(function (f) { faceOf[scheme[f]] = f; });
+    var fl = '';
+    ['U', 'R', 'F', 'D', 'L', 'B'].forEach(function (f) {
+      for (var r3 = 0; r3 < 3; r3++) for (var c3 = 0; c3 < 3; c3++) {
+        var idx = self.stickers.findIndex(function (s) { return s.face === f && s.row === r3 * (N - 1) / 2 && s.col === c3 * (N - 1) / 2; });
+        fl += faceOf[state[idx]];
+      }
+    });
+    var sol = fl === 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB' ? '' : opts.solve3(fl);
+    var mv3 = sol ? this.parse(sol) : [];
+    state = this.applyAll(state, mv3);
+    stages.push({ id: 'three', blocks: mv3.length ? [{ moves: mv3 }] : [] });
+    var ok = state.every(function (x, i) { return x === solvedT[i]; });
     return { stages: stages, solved: ok, scheme: scheme };
   };
 
