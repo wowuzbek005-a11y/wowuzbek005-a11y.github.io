@@ -114,3 +114,20 @@ footer { padding: 10px 16px 40px; }
 #cam-tip { margin: 0; font-size: 15px; }
 .cam-actions { display: flex; gap: 10px; justify-content: center; }
 body.no-scroll { overflow: hidden; }
+
+/* 7x7 bo'limi */
+.crumbs { margin: 0 0 6px !important; font-size: 14px; }
+.crumbs a { color: var(--accent); text-decoration: none; }
+.hero nav a.hot { border-color: var(--accent); color: var(--accent); }
+svg.editor.big7 { max-width: 420px; }
+svg.editor.big7 .st { stroke-width: .12; }
+.block { margin-top: 12px; }
+.block .chips { max-height: 220px; overflow: auto; margin-top: 6px; }
+.block .chip { min-width: 34px; font-size: 13px; padding: 4px 6px; }
+.chip.part-s { border-color: #4a6fa5; }
+.chip.part-c { border-color: #b58a2a; }
+.chip.part-u { border-color: #7a4aa5; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.legend .lg { border-left: 4px solid; padding-left: 6px; color: var(--muted); }
+.legend .s { border-color: #4a6fa5; } .legend .c { border-color: #b58a2a; } .legend .u { border-color: #7a4aa5; }
+.steps .stage a { color: var(--accent); }

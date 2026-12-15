@@ -217,13 +217,15 @@
   //   a=T, b=UR, c=C, d=UL
   // Chap (F) tomon: a=UL, b=C, c=B, d=LL
   // O'ng (R) tomon: a=C, b=UR, c=LR, d=B
-  function stickerPoints(hx) {
+  // n×n kubik uchun ham: har bir tomonda satr bo'yicha n*n nuqta
+  function stickerPoints(hx, n) {
+    n = n || 2;
     var faces = [[hx.T, hx.UR, hx.C, hx.UL], [hx.UL, hx.C, hx.B, hx.LL], [hx.C, hx.UR, hx.LR, hx.B]];
     var pts = [];
+    function t(i) { return (i + 0.5) / n * 0.92 + 0.04; }
     faces.forEach(function (q) {
-      [[0.27, 0.27], [0.73, 0.27], [0.27, 0.73], [0.73, 0.73]].forEach(function (uv) {
-        pts.push(bil(q[0], q[1], q[2], q[3], uv[0], uv[1]));
-      });
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++)
+        pts.push(bil(q[0], q[1], q[2], q[3], t(c), t(r)));
     });
     return pts;
   }
@@ -286,16 +288,18 @@
     var ref = ss[Math.min(ss.length - 1, Math.floor(ss.length * 0.15))] || 0.8;
     return 0.85 / Math.max(0.55, Math.min(1, ref));
   }
-  function classify(rgbs) {
+  // perColor: har bir rangdan nechta bo'lishi kerak (2x2: 4, 7x7: 49). Butun kubik bo'lsa — birga taqsimlanadi.
+  function classify(rgbs, perColor) {
     var k0 = satScaleOf(rgbs);
-    if (rgbs.length === 24) {
+    var pc = perColor || 4;
+    if (rgbs.length === 6 * pc) {
       var m = rgbs.map(function (rgb) {
         var row = [];
-        COLS.forEach(function (c) { var k = cost(rgb, c, k0); for (var t = 0; t < 4; t++) row.push(k); });
+        COLS.forEach(function (c) { var k = cost(rgb, c, k0); for (var t = 0; t < pc; t++) row.push(k); });
         return row;
       });
       var asg = hungarian(m);
-      return asg.map(function (j) { return COLS[Math.floor(j / 4)]; });
+      return asg.map(function (j) { return COLS[Math.floor(j / pc)]; });
     }
     return rgbs.map(function (rgb) {
       var best = 'W', bc = Infinity;
@@ -315,10 +319,11 @@
     var m = fitModel(mask, img.w, img.h, { ox: cx, oy: cy, k: Math.max(5, (x1 - x0) / 2.9) });
     return { hex: modelHex(m), model: m, hull: convexHull(pix) };
   }
-  function sampleAll(img, hx) {
-    var pts = stickerPoints(hx);
+  function sampleAll(img, hx, n) {
+    n = n || 2;
+    var pts = stickerPoints(hx, n);
     var size = Math.hypot(hx.T[0] - hx.B[0], hx.T[1] - hx.B[1]);
-    var r = Math.max(2, Math.round(size * 0.045));
+    var r = Math.max(1, Math.round(size * 0.09 / n));
     return { points: pts, rgbs: pts.map(function (p) { return sampleColor(img, p, r); }) };
   }
 
