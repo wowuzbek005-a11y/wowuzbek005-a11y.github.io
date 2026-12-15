@@ -272,9 +272,18 @@
 
   // ---------- Jonli kamera: shtrix chiziqlar ichiga kubikni joylash ----------
   var cam = { vi: 0, stream: null, raf: 0, hex: null, live: null, lastSample: 0 };
+  // Boshlang'ich shtrix shakl: telefonda qo'lda moslangan kubik shakli (markazdagi kvadratga nisbatan, 0..1)
+  var GUIDE_SHAPE = {
+    T: [0.496, 0.168], UL: [0.160, 0.308], UR: [0.831, 0.302], C: [0.506, 0.534],
+    LL: [0.228, 0.680], LR: [0.775, 0.680], B: [0.500, 0.907]
+  };
   function guideHex(w, h) {
-    var k = Math.min(w, h) * 0.24;
-    return D.modelHex({ ox: w / 2, oy: h / 2 + k * 0.1, k: k, th: Math.PI / 4, ph: 32 * Math.PI / 180 });
+    var m = Math.min(w, h), x0 = (w - m) / 2, y0 = (h - m) / 2, hx = {};
+    Object.keys(GUIDE_SHAPE).forEach(function (key) {
+      var p = GUIDE_SHAPE[key];
+      hx[key] = [x0 + p[0] * m, y0 + p[1] * m];
+    });
+    return hx;
   }
   function openCamera(vi) {
     cam.vi = vi;
