@@ -13,19 +13,20 @@
 
   // ---------- 6 ta tomon (suratga olish tartibida) ----------
   // Rasmdagi katak (qator, ustun) = nxn.js dagi stiker (face, row, col) — FACE_FRAME bilan bir xil.
+  // Toq kubikda markazlar qimirlamaydi: tomonlar markaz rangi bilan ataladi (standart ranglar: oq tepada, yashil oldda, qizil o'ngda).
   var SIDES = [
-    { f: 'F', name: 'Old tomon', up: 'rasm tepasida — Tepa tomon',
-      tip: 'Kubikni tepasi yuqorida qilib ushlang va sizga qaragan tomonini suratga oling. Shu ushlashni eslab qoling: bu «Old» va «Tepa» tomonlar.' },
-    { f: 'R', name: 'O‘ng tomon', up: 'rasm tepasida — Tepa tomon',
-      tip: 'Kubikni tepasini joyida qoldirib <b>chapga 90°</b> buring — avvalgi o‘ng tomon endi sizga qaraydi.' },
-    { f: 'B', name: 'Orqa tomon', up: 'rasm tepasida — Tepa tomon',
-      tip: 'Yana <b>chapga 90°</b> buring (tepa joyida qoladi).' },
-    { f: 'L', name: 'Chap tomon', up: 'rasm tepasida — Tepa tomon',
-      tip: 'Yana <b>chapga 90°</b> buring (tepa joyida qoladi).' },
-    { f: 'U', name: 'Tepa tomon', up: 'rasm pastida — Old tomon',
-      tip: 'Yana chapga burib Old tomonni sizga qaytaring. Keyin kubikni <b>tepasini o‘zingizga qaratib</b> engashtiring: Old tomon rasmning <b>pastida</b> bo‘lsin.' },
-    { f: 'D', name: 'Past tomon', up: 'rasm tepasida — Old tomon',
-      tip: 'Old tomon sizga qaragan holatdan kubikni <b>pastini o‘zingizga qaratib</b> engashtiring: Old tomon rasmning <b>tepasida</b> bo‘lsin.' }
+    { f: 'F', c: 'G', name: 'Yashil markazli tomon', up: 'rasm tepasida — oq markazli tomon',
+      tip: '<b>Oq</b> markaz tepada, <b>yashil</b> markaz sizga qarab tursin.' },
+    { f: 'R', c: 'R', name: 'Qizil markazli tomon', up: 'rasm tepasida — oq markazli tomon',
+      tip: 'Kubikni chapga 90° buring: <b>oq</b> markaz tepada, <b>qizil</b> markaz sizga qarab tursin.' },
+    { f: 'B', c: 'B', name: 'Ko‘k markazli tomon', up: 'rasm tepasida — oq markazli tomon',
+      tip: 'Yana chapga 90° buring: <b>oq</b> markaz tepada, <b>ko‘k</b> markaz sizga qarab tursin.' },
+    { f: 'L', c: 'O', name: 'To‘q sariq markazli tomon', up: 'rasm tepasida — oq markazli tomon',
+      tip: 'Yana chapga 90° buring: <b>oq</b> markaz tepada, <b>to‘q sariq</b> markaz sizga qarab tursin.' },
+    { f: 'U', c: 'W', name: 'Oq markazli tomon', up: 'rasm pastida — yashil markazli tomon',
+      tip: '<b>Oq</b> markazni o‘zingizga qarating, <b>yashil</b> markazli tomon rasmning <b>pastida</b> bo‘lsin.' },
+    { f: 'D', c: 'Y', name: 'Sariq markazli tomon', up: 'rasm tepasida — yashil markazli tomon',
+      tip: '<b>Sariq</b> markazni o‘zingizga qarating, <b>yashil</b> markazli tomon rasmning <b>tepasida</b> bo‘lsin.' }
   ];
   var FACE_IDX = {}; // f -> [stiker indekslari, qator bo'yicha]
   SIDES.forEach(function (s) {
@@ -45,11 +46,11 @@
     SIDES.forEach(function (s, i) {
       var d = document.createElement('div');
       d.className = 'view face-card'; d.id = 'face' + i;
-      d.innerHTML = '<div class="view-head"><h3>' + (i + 1) + '. ' + s.name + '</h3><span class="count">0 / ' + PER + '</span></div>' +
+      d.innerHTML = '<div class="view-head"><h3><span class="dot" style="background:' + PAL[s.c] + '"></span>' + (i + 1) + '. ' + s.name + '</h3><span class="count">0 / ' + PER + '</span></div>' +
         '<p class="small face-tip">' + s.tip + '</p>' +
         '<div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm<input type="file" accept="image/*"></label>' +
         '<button class="btn rot-btn" title="Rasm yon tomonga burilib qolgan bo‘lsa">⟳ Burish</button></div>' +
-        '<div class="photo-box"><canvas class="photo"></canvas><p class="photo-tip det-status"></p></div>' +
+        '<div class="photo-box"><canvas class="photo"></canvas><p class="photo-tip det-status"></p></div><p class="center-warn"></p>' +
         '<div class="grid-wrap"><div class="up-label">⬆ ' + s.up + '</div><svg class="grid7" viewBox="0 0 ' + N + ' ' + N + '"></svg></div>';
       box.appendChild(d);
       var svg = $('svg', d), NS = 'http://www.w3.org/2000/svg';
@@ -75,6 +76,8 @@
     });
     $('#face' + i + ' .count').textContent = f.colors.filter(Boolean).length + ' / ' + PER;
     $('#face' + i).classList.toggle('filled', f.colors.every(Boolean));
+    var mc = f.colors[(PER - 1) / 2], cw = $('#face' + i + ' .center-warn');
+    cw.innerHTML = mc && mc !== SIDES[i].c ? '⚠️ Markaz <b>' + NAMES[mc] + '</b> ko‘rinyapti — bu kartochka <b>' + NAMES[SIDES[i].c] + '</b> markazli tomon uchun. Boshqa tomonni olgan bo‘lsangiz, qayta oling.' : '';
     if (f.photo) drawOverlay(i);
   }
   function rotateFace(i) {
@@ -103,6 +106,14 @@
   var DET_W = 640;
   var drag = null;
   var HANDLE_TIP = 'Shtrix to‘r tomon chetlariga to‘g‘ri tushmasa, 4 ta ko‘k burchak nuqtasini surib to‘g‘rilang — ranglar o‘zi qayta aniqlanadi.';
+  // 7x7 kubikda chetki bo'laklar ichki 5x5 dan ~1.6 marta keng
+  var EDGE_W = 1.6, CUTS = (function () {
+    var w = [], tot = 0, acc = 0, out = [0];
+    for (var i = 0; i < N; i++) { w.push(i === 0 || i === N - 1 ? EDGE_W : 1); tot += w[i]; }
+    w.forEach(function (x) { acc += x; out.push(acc / tot); });
+    return out;
+  })();
+  function mid(i) { return (CUTS[i] + CUTS[i + 1]) / 2; }
   function guideQuad(w, h) {
     var m = Math.min(w, h) * 0.72, x0 = (w - m) / 2, y0 = (h - m) / 2;
     return [[x0, y0], [x0 + m, y0], [x0 + m, y0 + m], [x0, y0 + m]]; // TL, TR, BR, BL
@@ -114,13 +125,13 @@
   }
   function samplePoints(q) {
     var pts = [];
-    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) pts.push(quadPt(q, (c + 0.5) / N, (r + 0.5) / N));
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) pts.push(quadPt(q, mid(c), mid(r)));
     return pts;
   }
   function sampleQuad(img, q) {
     var pts = samplePoints(q);
     var side = (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) + Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1])) / 2;
-    var r = Math.max(1, Math.round(side / N * 0.18));
+    var r = Math.max(1, Math.round(side * (CUTS[2] - CUTS[1]) * 0.2));
     return { points: pts, rgbs: pts.map(function (p) { return D.sampleColor(img, p, r); }) };
   }
   function recolor() {
@@ -142,7 +153,7 @@
     [['rgba(0,0,0,0.45)', lw + 2], ['rgba(255,255,255,0.95)', lw]].forEach(function (st) {
       ctx.strokeStyle = st[0]; ctx.lineWidth = st[1];
       for (var i = 0; i <= N; i++) {
-        var t = i / N, thin = i > 0 && i < N;
+        var t = CUTS[i], thin = i > 0 && i < N;
         ctx.setLineDash(thin ? [lw * 2, lw * 2.5] : [lw * 4, lw * 3]);
         ctx.globalAlpha = thin ? 0.7 : 1;
         [[quadPt(q, t, 0), quadPt(q, t, 1)], [quadPt(q, 0, t), quadPt(q, 1, t)]].forEach(function (l) {
@@ -320,7 +331,8 @@
     var layer = mm[3] ? ((mm[1] || 2) + ' ta qatlamni birga') : (mm[1] ? face.toLowerCase() + ' tomondan ' + mm[1] + '-qatlamni' : face.toLowerCase() + ' tomonni');
     var how = mm[4] === '2' ? 'ikki marta (180°)' : mm[4] === "'" ? 'soat strelkasiga qarshi' : 'soat strelkasi bo‘yicha';
     if (mm[3]) layer = face.toLowerCase() + ' tomondan ' + layer;
-    return '<b>' + t + '</b> — ' + layer.charAt(0).toUpperCase() + layer.slice(1) + ' ' + how + ' buring <span class="muted">(' + face.toLowerCase() + ' tomonga qarab turib)</span>';
+    var col = plan ? NAMES[plan.scheme[mm[2]]] + ' markazli ' : '';
+    return '<b>' + t + '</b> — ' + layer.charAt(0).toUpperCase() + layer.slice(1) + ' ' + how + ' buring <span class="muted">(' + col + face.toLowerCase() + ' tomonga qarab turib)</span>';
   }
 
   function buildPlan() {
@@ -436,7 +448,7 @@
     plan = p; pos = 0; playing = false;
     $('#result').hidden = false;
     player.resize(); player.setState(plan.start); renderPlan();
-    $('#hold').innerHTML = 'Kubikni <b>«Old tomon» rasmidagidek</b> ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
+    $('#hold').innerHTML = 'Kubikni shunday ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
       NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>. Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
       plan.items.length + ' ta harakat (kompyuter usuli; uzun, lekin har bir blok tushunarli).' +
       (plan.rotated.length ? '<br><span class="muted">Eslatma: ' + plan.rotated.join(', ') + ' rasmi yon tomonga burilgan ekan — avtomatik to‘g‘rilandi.</span>' : '');
