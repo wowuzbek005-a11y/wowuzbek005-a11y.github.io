@@ -536,12 +536,217 @@
     };
     return this._libs;
   };
+  // Markazlar uchun «erkin» kutubxona: qirra/burchaklar keyin yig'iladi, shuning uchun ularni saqlash shart emas.
+  // X, X Y X', X Y X' Y' ko'rinishidagi qisqa ketma-ketliklar (faqat markazlarga ta'siri hisoblanadi).
+  Cube.prototype.freeCenterLib = function () {
+    if (this._freeC) return this._freeC;
+    var self = this, N = this.N, h = (N + 1) / 2, S = this.size, sets = [[1], [N], [h]];
+    for (var a = 2; a < h; a++) for (var b = a; b < h; b++) {
+      var l = []; for (var k = a; k <= b; k++) l.push(k);
+      sets.push(l, l.map(function (x) { return N + 1 - x; }));
+    }
+    var moves = [];
+    'RUF'.split('').forEach(function (f) { sets.forEach(function (l) { [1, 2, 3].forEach(function (q) { moves.push({ f: f, layers: l, q: q }); }); }); });
+    var cen = []; for (var i = 0; i < S; i++) if (this.stickers[i].kind === 'center') cen.push(i);
+    var seen = {}, lib = [];
+    function add(seq) {
+      var P = self.compose(seq), from = [], to = [];
+      cen.forEach(function (i) { if (P[i] !== i) { from.push(i); to.push(P[i]); } });
+      if (!from.length) return;
+      var key = from.join(',') + '>' + to.join(',');
+      if (seen[key]) return; seen[key] = 1;
+      lib.push({ seq: seq, from: Int16Array.from(from), to: Int16Array.from(to), cost: seq.length });
+    }
+    moves.forEach(function (x) { add([x]); });
+    moves.forEach(function (x) { moves.forEach(function (y) {
+      if (x.f === y.f) return;
+      add([x, y, self.invert(x)]);
+      add([x, y, self.invert(x), self.invert(y)]);
+    }); });
+    this.libs().centers.forEach(function (b) { lib.push({ seq: b.seq, from: b.from, to: b.to, cost: 8 }); });
+    return (this._freeC = lib);
+  };
+  Cube.C0 = 0;
+  Cube.PAIR_BEAM = [4, 4, 0.3];
+  // Nur (beam) qidiruv: har qadamda eng yaxshi W ta holatni saqlaydi
+  Cube.prototype.beamFree = function (state, target, lib, W, M, lam) {
+    var self = this, n0 = 0;
+    for (var i = 0; i < state.length; i++) n0 += state[i] === target[i] && this.stickers[i].kind === 'center';
+    var nodes = [{ st: state, blocks: [], c: n0, len: 0 }];
+    for (var depth = 0; depth < 150; depth++) {
+      var next = [];
+      nodes.forEach(function (nd) {
+        var sc = [], st = nd.st;
+        for (var bi = 0; bi < lib.length; bi++) {
+          var b = lib[bi], n = b.from.length, g = 0;
+          for (var k = 0; k < n; k++) { var x = b.from[k], v = st[x]; g += (v === target[b.to[k]]) - (v === target[x]); }
+          if (g > 0) sc.push([g / b.cost, g, b]);
+        }
+        sc.sort(function (a, b) { return b[0] - a[0]; });
+        sc.slice(0, M).forEach(function (e) {
+          var b = e[2];
+          next.push({ st: self.applyAll(st, b.seq), c: nd.c + e[1], len: nd.len + b.seq.length,
+            blocks: nd.blocks.concat([{ setup: [], comm: { alg: b.seq.map(self.fmt, self).join(' '), moves: b.seq }, moves: b.seq.slice(), free: true }]) });
+        });
+      });
+      if (!next.length) break;
+      next.sort(function (a, b) { return (b.c - lam * b.len) - (a.c - lam * a.len); });
+      var keys = {}, uniq = [];
+      for (var j = 0; j < next.length && uniq.length < W; j++) { var key = next[j].st.join(''); if (keys[key]) continue; keys[key] = 1; uniq.push(next[j]); }
+      nodes = uniq;
+    }
+    var best = nodes[0];
+    nodes.forEach(function (nd) { if (nd.c - lam * nd.len > best.c - lam * best.len) best = nd; });
+    return { state: best.st, blocks: best.blocks };
+  };
+  Cube.prototype.greedyFree = function (state, target, lib) {
+    var blocks = [], guard = 0, setups = this.libs().setups, wide = false, self = this;
+    while (guard++ < 400) {
+      var best = null, bs = 0, bsu = null;
+      for (var bi = 0; bi < lib.length; bi++) {
+        var b = lib[bi], n = b.from.length, g = 0, k;
+        if (!wide) {
+          for (k = 0; k < n; k++) { var x = b.from[k], v = state[x]; g += (v === target[b.to[k]]) - (v === target[x]); }
+          if (g > 0 && g / (b.cost + Cube.C0) > bs) { bs = g / (b.cost + Cube.C0); best = b; bsu = null; }
+        } else {
+          for (var si = 1; si < setups.length; si++) {
+            var inv = setups[si].sinv; g = 0;
+            for (k = 0; k < n; k++) { var x2 = inv[b.from[k]], v2 = state[x2]; g += (v2 === target[inv[b.to[k]]]) - (v2 === target[x2]); }
+            if (g > 0 && g / (b.cost + 2 + Cube.C0) > bs) { bs = g / (b.cost + 2 + Cube.C0); best = b; bsu = setups[si].moves; }
+          }
+        }
+      }
+      if (!best) { if (wide) break; wide = true; continue; }
+      var setup = bsu || [], mv = setup.concat(best.seq, this.invertSeq(setup));
+      state = this.applyAll(state, mv);
+      blocks.push({ setup: setup, comm: { alg: best.seq.map(this.fmt, this).join(' '), moves: best.seq }, moves: mv, free: true });
+      wide = false;
+    }
+    void self;
+    return { state: state, blocks: blocks };
+  };
+  // Juftlash uchun kutubxona: markazlarni (rang bo'yicha) saqlaydigan ketma-ketliklar.
+  // Baho: har bir wing stikerining rangi o'z qirrasidagi midge stikeri bilan bir xilmi.
+  Cube.prototype.pairLib = function () {
+    if (this._pairLib) return this._pairLib;
+    var self = this, N = this.N, h = (N + 1) / 2, S = this.size, c = this.c;
+    var T = this.solved({ U: 'U', R: 'R', F: 'F', D: 'D', L: 'L', B: 'B' });
+    var cen = [], wings = [], midOf = new Int16Array(S).fill(-1);
+    this.stickers.forEach(function (st, i) {
+      if (st.kind === 'center') cen.push(i);
+      if (st.kind === 'edge' && !self.isMidge(i)) {
+        wings.push(i);
+        midOf[i] = self.find(st.cubie.map(function (x) { return Math.abs(x) === c ? x : 0; }), st.normal);
+      }
+    });
+    var seen = {}, lib = [];
+    function add(seq, cost) {
+      var P = self.compose(seq), Pi = new Int16Array(S), i;
+      for (i = 0; i < S; i++) Pi[P[i]] = i;
+      for (i = 0; i < cen.length; i++) if (T[P[cen[i]]] !== T[cen[i]]) return;
+      var W = [], A = [], B = [];
+      wings.forEach(function (w) {
+        var m = midOf[w];
+        if (Pi[w] === w && Pi[m] === m) return;
+        W.push(w); A.push(Pi[w]); B.push(Pi[m]);
+      });
+      if (!W.length) return;
+      var key = W.join(',') + '|' + A.join(',') + '|' + B.join(',');
+      if (seen[key]) return; seen[key] = 1;
+      lib.push({ seq: seq, W: Int16Array.from(W), M: Int16Array.from(W.map(function (w) { return midOf[w]; })), A: Int16Array.from(A), B: Int16Array.from(B), cost: cost || seq.length });
+    }
+    var outer = this.outerMoves(), inner = [];
+    var sets = [];
+    for (var a = 2; a < h; a++) for (var b = a; b < h; b++) {
+      var l = []; for (var k = a; k <= b; k++) l.push(k);
+      sets.push(l, l.map(function (x) { return N + 1 - x; }));
+    }
+    'RUF'.split('').forEach(function (f) { sets.forEach(function (l) { [1, 2, 3].forEach(function (q) { inner.push({ f: f, layers: l, q: q }); }); }); });
+    // sof wing kommutatorlari, tashqi sozlash bilan (sozlash qaytarilmaydi: tashqi harakat juftlikni buzmaydi)
+    this.libs().wings.forEach(function (b) {
+      add(b.seq);
+      outer.forEach(function (o) { add([o].concat(b.seq)); });
+    });
+    // «slice — tashqi — slice qaytarish»: A X A'
+    var xs = outer.map(function (o) { return [o]; });
+    outer.forEach(function (f) { outer.forEach(function (g) {
+      if (self.normalize(f).f === self.normalize(g).f) return;
+      xs.push([f, g, self.invert(f)]);
+    }); });
+    inner.forEach(function (A) { xs.forEach(function (X) { add([A].concat(X, [self.invert(A)])); }); });
+    return (this._pairLib = lib);
+  };
+  Cube.prototype.beamPair = function (state, lib, W, M, lam) {
+    var self = this;
+    var nodes = [{ st: state, blocks: [], c: 0, len: 0 }];
+    for (var depth = 0; depth < 100; depth++) {
+      var next = [];
+      nodes.forEach(function (nd) {
+        var sc = [], st = nd.st;
+        for (var bi = 0; bi < lib.length; bi++) {
+          var b = lib[bi], n = b.W.length, g = 0;
+          for (var k = 0; k < n; k++) g += (st[b.A[k]] === st[b.B[k]]) - (st[b.W[k]] === st[b.M[k]]);
+          if (g > 0) sc.push([g / b.cost, g, b]);
+        }
+        sc.sort(function (a, b) { return b[0] - a[0]; });
+        sc.slice(0, M).forEach(function (e) {
+          var b = e[2];
+          next.push({ st: self.applyAll(st, b.seq), c: nd.c + e[1], len: nd.len + b.seq.length,
+            blocks: nd.blocks.concat([{ setup: [], comm: { alg: b.seq.map(self.fmt, self).join(' '), moves: b.seq }, moves: b.seq.slice(), free: true }]) });
+        });
+      });
+      if (!next.length) break;
+      next.sort(function (a, b) { return (b.c - lam * b.len) - (a.c - lam * a.len); });
+      var keys = {}, uniq = [];
+      for (var j = 0; j < next.length && uniq.length < W; j++) { var key = next[j].st.join(''); if (keys[key]) continue; keys[key] = 1; uniq.push(next[j]); }
+      nodes = uniq;
+    }
+    var best = nodes[0];
+    nodes.forEach(function (nd) { if (nd.c - lam * nd.len > best.c - lam * best.len) best = nd; });
+    return { state: best.st, blocks: best.blocks };
+  };
+  Cube.prototype.greedyPair = function (state, lib) {
+    var blocks = [], guard = 0;
+    while (guard++ < 300) {
+      var best = null, bs = 0;
+      for (var bi = 0; bi < lib.length; bi++) {
+        var b = lib[bi], n = b.W.length, g = 0;
+        for (var k = 0; k < n; k++) g += (state[b.A[k]] === state[b.B[k]]) - (state[b.W[k]] === state[b.M[k]]);
+        if (g > 0 && g / b.cost > bs) { bs = g / b.cost; best = b; }
+      }
+      if (!best) break;
+      state = this.applyAll(state, best.seq);
+      blocks.push({ setup: [], comm: { alg: best.seq.map(this.fmt, this).join(' '), moves: best.seq }, moves: best.seq.slice(), free: true });
+    }
+    return { state: state, blocks: blocks };
+  };
+
+  // Juftlash paritetini tuzatuvchi formula (bitta qirradagi ikki bo'lakni almashtiradi, markazlarni buzmaydi)
+  Cube.prototype.parityAlg = function (layer) {
+    var o = this.N + 1 - layer;
+    return this.parse("LR2 B2 U2 LL U2 LR' U2 LR U2 F2 LR F2 LL' B2 LR2".replace(/LR/g, layer + 'R').replace(/LL/g, layer + 'L'));
+  };
+
   // opts.solve3(facelets) -> "R U2 F' ..." (Kociemba). facelets: URFDLB tartibida 54 harf.
   Cube.prototype.solveFast = function (state, opts) {
     var self = this, N = this.N, c = this.c;
     var scheme = this.schemeOf(state), solvedT = this.solved(scheme);
     var libs = this.libs(), stages = [];
-    // 0) qirra bo'laklari (wing) orbitalarining juftligi: juftlash maqsadiga nisbatan toq bo'lsa — ichki qatlamni burish
+    // 1) markazlar (erkin ketma-ketliklar), qolganini sof kommutatorlar bilan
+    var r = this.beamFree(state, solvedT, this.freeCenterLib(), 12, 6, 0.45);
+    state = r.state;
+    var cblocks = r.blocks;
+    r = this.greedyFree(state, solvedT, this.freeCenterLib());
+    state = r.state; cblocks = cblocks.concat(r.blocks);
+    r = this.greedy(state, solvedT, libs.centers, libs.setups);
+    state = r.state; cblocks = cblocks.concat(r.blocks);
+    this.comms.filter(function (cm) { return cm.type === 'center'; }).forEach(function (cm) {
+      if (!cm.moves) cm.moves = self.parse(cm.alg);
+      if (!cm.tbl) cm.tbl = self.setupTable(cm, self.basicMoves());
+      var rr = self.solveOrbit(state, solvedT, cm, cm.tbl); state = rr.state; cblocks = cblocks.concat(rr.blocks);
+    });
+    stages.push({ id: 'centers', blocks: cblocks });
+    // 1b) juftlash pariteti: har bir wing orbitasi uchun toq bo'lsa — paritet formulasi
     var par = [];
     this.comms.filter(function (cm) { return cm.type === 'wing'; }).forEach(function (cm) {
       var orb = self.orbits[self.orbitOf[cm.b]];
@@ -554,26 +759,21 @@
       });
       if (perm.indexOf(-1) < 0 && parity(perm)) {
         var s = self.stickers[cm.b], idx = s.row === 0 || s.row === N - 1 ? s.col : s.row;
-        var mv = { f: 'R', layers: [Math.min(idx, N - 1 - idx) + 1], q: 1 };
-        par.push(mv); state = self.apply(state, mv);
+        var alg = self.parityAlg(Math.min(idx, N - 1 - idx) + 1);
+        par.push({ setup: [], comm: { alg: alg.map(self.fmt, self).join(' '), moves: alg }, moves: alg });
+        state = self.applyAll(state, alg);
       }
     });
-    stages.push({ id: 'parity', blocks: par.length ? [{ moves: par }] : [] });
-    // 1) markazlar
-    var r = this.greedy(state, solvedT, libs.centers, libs.setups);
-    state = r.state;
-    var cblocks = r.blocks;
-    this.comms.filter(function (cm) { return cm.type === 'center'; }).forEach(function (cm) {
-      if (!cm.moves) cm.moves = self.parse(cm.alg);
-      if (!cm.tbl) cm.tbl = self.setupTable(cm, self.basicMoves());
-      var rr = self.solveOrbit(state, solvedT, cm, cm.tbl); state = rr.state; cblocks = cblocks.concat(rr.blocks);
-    });
-    stages.push({ id: 'centers', blocks: cblocks });
+    stages.push({ id: 'parity', blocks: par });
     // 2) qirralarni juftlash (o'rta qirra bo'lagiga moslab)
-    var pt = this.pairTarget(state, scheme);
-    r = this.greedy(state, pt, libs.wings, libs.setups);
+    r = Cube.PAIR_BEAM ? this.beamPair(state, this.pairLib(), Cube.PAIR_BEAM[0], Cube.PAIR_BEAM[1], Cube.PAIR_BEAM[2]) : { state: state, blocks: [] };
     state = r.state;
     var wblocks = r.blocks;
+    r = this.greedyPair(state, this.pairLib());
+    state = r.state; wblocks = wblocks.concat(r.blocks);
+    var pt = this.pairTarget(state, scheme);
+    r = this.greedy(state, pt, libs.wings, libs.setups);
+    state = r.state; wblocks = wblocks.concat(r.blocks);
     this.comms.filter(function (cm) { return cm.type === 'wing'; }).forEach(function (cm) {
       if (!cm.moves) cm.moves = self.parse(cm.alg);
       if (!cm.tbl) cm.tbl = self.setupTable(cm, self.basicMoves());
@@ -618,4 +818,4 @@
   };
 
   root.NxN = { Cube: Cube, FACES: FACES, NORMAL: NORMAL, rotMatrix: rotMatrix, mulMV: mulMV, parity: parity };
-})(typeof window !== 'undefined' ? window : module.exports);
+})(typeof window !== 'undefined' ? window : (typeof module !== 'undefined' ? module.exports : self));
