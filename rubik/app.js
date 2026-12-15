@@ -306,7 +306,9 @@
     var video = $('#cam-video'), canvas = $('#cam-canvas');
     var w = video.videoWidth, h = video.videoHeight;
     if (w && h) {
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.hex = guideHex(w, h); }
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.hex = null; }
+      // har safar kamera ochilganda chiziqlar qayta hisoblanadi (2-rasm uchun ham)
+      if (!cam.hex) cam.hex = guideHex(w, h);
       var ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(video, 0, 0, w, h);
       // har 300 ms da stikerlar rangini jonli ko'rsatish
@@ -342,6 +344,7 @@
     cancelAnimationFrame(cam.raf);
     if (cam.stream) cam.stream.getTracks().forEach(function (t) { t.stop(); });
     cam.stream = null; cam.live = null;
+    $('#cam-video').srcObject = null;
     $('#cam').hidden = true;
     document.body.classList.remove('no-scroll');
   }
