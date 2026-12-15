@@ -316,19 +316,19 @@
 
   // ---------- Yechim va pleyer ----------
   var STAGES = {
-    parity: { title: 'Tayyorlov: paritet', text: 'Ba’zi bo‘laklar juft-juft almashgan holatda turibdi (paritet). Buni bitta qatlamni burish bilan tuzatamiz — shundan keyin hamma narsani 3 bo‘lakli almashtirishlar bilan yig‘sa bo‘ladi.' },
-    centers: { title: '1-bosqich: Markazlar', text: 'Har bir tomonning o‘rtasidagi 5×5 markaz bo‘laklarini bir rangga keltiramiz (eng o‘rtadagi stiker tomonning rangini belgilaydi). Har bir blok: <b>sozlash</b> → <b>kommutator</b> (3 ta markaz bo‘lagini almashtiradi) → sozlashni <b>qaytarish</b>.' },
-    midges: { title: '2-bosqich: O‘rta qirralar', text: 'Har bir qirraning eng o‘rtadagi bo‘lagini joyiga qo‘yamiz. Faqat tashqi tomonlar buriladi, shuning uchun markazlar buzilmaydi. Formula: U-perm (3 ta qirrani almashtiradi).' },
-    wings: { title: '3-bosqich: Qirra bo‘laklarini juftlash', text: 'O‘rta qirra yonidagi 4 ta bo‘lakni (wing) o‘z qirrasiga joylaymiz — har bir qirra bir xil rangli bo‘lib qoladi. Kommutator markazlarni va o‘rta qirralarni buzmaydi.' },
-    corners: { title: '4-bosqich: Burchaklar', text: '8 ta burchakni joyiga qo‘yib, to‘g‘ri buraymiz. Formula: [R U R’, D] — 3 ta burchakni almashtiradi, boshqa hech narsaga tegmaydi.' }
+    parity: { title: 'Tayyorlov: paritet', text: 'Ba’zi qirra bo‘laklari juft-juft almashgan holatda (paritet). Buni bitta ichki qatlamni burish bilan oldindan tuzatamiz.' },
+    centers: { title: '1-bosqich: Markazlar', text: 'Har bir tomonning o‘rtasidagi 5×5 markazni bir rangga keltiramiz. Har bir blok — <b>kommutator</b> [A, B] = A B A’ B’: bir yo‘la 3, 6 yoki 12 ta markaz bo‘lagini joyiga qo‘yadi, boshqa hech narsani buzmaydi. Ba’zan oldidan <b>sozlash</b> harakati va oxirida uni <b>qaytarish</b> bor.' },
+    pairing: { title: '2-bosqich: Qirralarni juftlash', text: 'Har bir qirradagi 5 ta bo‘lakni o‘rtadagi bo‘lak (midge) rangiga moslab bir qatorga yig‘amiz — 12 ta «katta qirra» hosil bo‘ladi. Kommutatorlar markazlarni buzmaydi.' },
+    three: { title: '3-bosqich: 3×3 kabi yig‘ish', text: 'Endi 7×7 xuddi katta 3×3 kubik: faqat tashqi tomonlarni burib yig‘amiz. Bu qism eng qisqa yo‘l bilan (Kociemba algoritmi, ~20 harakat) hisoblangan.' }
   };
   var player = null, demo = null, plan = null, pos = 0, playing = false;
 
   function fmtMoves(arr) { return arr.map(function (m) { return cube.fmt(m); }).join(' '); }
   function moveText(m) {
-    var t = cube.fmt(m), mm = /^(\d*)([URFDLB])(w?)(.*)$/.exec(t);
+    var t = cube.fmt(m), mm = /^(\d*)(?:-(\d+))?([URFDLB])(w?)(.*)$/.exec(t);
+    mm = [mm[0], mm[1], mm[3], mm[4], mm[5], mm[2]];
     var face = { U: 'Tepa', R: 'O‘ng', F: 'Old', D: 'Past', L: 'Chap', B: 'Orqa' }[mm[2]];
-    var layer = mm[3] ? ((mm[1] || 2) + ' ta qatlamni birga') : (mm[1] ? face.toLowerCase() + ' tomondan ' + mm[1] + '-qatlamni' : face.toLowerCase() + ' tomonni');
+    var layer = mm[3] ? ((mm[1] || 2) + ' ta qatlamni birga') : mm[5] ? face.toLowerCase() + ' tomondan ' + mm[1] + '- va ' + mm[5] + '-qatlamlarni birga' : (mm[1] ? face.toLowerCase() + ' tomondan ' + mm[1] + '-qatlamni' : face.toLowerCase() + ' tomonni');
     var how = mm[4] === '2' ? 'ikki marta (180°)' : mm[4] === "'" ? 'soat strelkasiga qarshi' : 'soat strelkasi bo‘yicha';
     if (mm[3]) layer = face.toLowerCase() + ' tomondan ' + layer;
     var col = plan ? NAMES[plan.scheme[mm[2]]] + ' markazli ' : '';
@@ -343,7 +343,7 @@
     if (fs.rot.some(Boolean)) {
       fs.rot.forEach(function (r, i) { if (r) faces[i].colors = rotArr4(faces[i].colors, r); refreshFace(i); });
     }
-    var r = cube.solve(state);
+    var r = cube.solveFast(state, { solve3: function (f) { return window.Cube.fromString(f).solve(); } });
     if (!r.solved) return { error: 'Yechim topilmadi — ranglarni tekshiring.' };
     var items = [], blocks = [], stages = [];
     r.stages.forEach(function (st) {
@@ -441,8 +441,15 @@
       next(function (ok) { if (!ok) { playing = false; updatePlayer(); return; } setTimeout(loop, 500 / player.speed); });
     })();
   }
+  var solverReady = false;
   function solve() {
     var err = $('#error'); err.textContent = '';
+    var btn = $('#btn-solve');
+    if (!solverReady) {
+      btn.disabled = true; err.innerHTML = '<span class="muted">⏳ Hisoblanmoqda… (birinchi marta bir necha soniya)</span>';
+      setTimeout(function () { window.Cube.initSolver(); cube.libs(); solverReady = true; btn.disabled = false; solve(); }, 60);
+      return;
+    }
     var p = buildPlan();
     if (p.error) { err.innerHTML = '⚠️ ' + p.error; return; }
     plan = p; pos = 0; playing = false;
@@ -450,7 +457,7 @@
     player.resize(); player.setState(plan.start); renderPlan();
     $('#hold').innerHTML = 'Kubikni shunday ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
       NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>. Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
-      plan.items.length + ' ta harakat (kompyuter usuli; uzun, lekin har bir blok tushunarli).' +
+      plan.items.length + ' ta harakat.' +
       (plan.rotated.length ? '<br><span class="muted">Eslatma: ' + plan.rotated.join(', ') + ' rasmi yon tomonga burilgan ekan — avtomatik to‘g‘rilandi.</span>' : '');
     $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -460,6 +467,7 @@
     ['Belgilar (yozuv)', [
       { name: 'R — o‘ng tomon', alg: 'R', desc: 'Faqat eng chetki qatlam. R\' — teskari, R2 — ikki marta.' },
       { name: '2R — o‘ngdan 2-qatlam', alg: '2R', desc: 'Faqat bitta ichki qatlam buriladi. 3R — 3-qatlam, 4R — o‘rta qatlam.' },
+      { name: '2-3R — 2- va 3-qatlam birga', alg: '2-3R', desc: 'Chetki qatlamsiz, ichki 2 ta qatlam birga buriladi. Markazlarni tez yig‘ishda ishlatiladi.' },
       { name: 'Rw — 2 qatlam birga', alg: 'Rw', desc: 'Chetki va 2-qatlam birga. 3Rw — chetdan 3 ta qatlam birga.' },
       { name: '3Rw — 3 qatlam birga', alg: '3Rw', desc: 'Markazlarni yig‘ishda ko‘p ishlatiladi.' }
     ]],
