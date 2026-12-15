@@ -166,7 +166,57 @@
       ctx.fillStyle = c ? PAL[c] : '#888'; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.stroke();
     });
+    // Ko'k burchak nuqtalari — surib, shtrix chiziqlarni kubikka moslash mumkin
+    HANDLES.forEach(function (key) {
+      var q = ph.hex[key];
+      ctx.beginPath(); ctx.arc(q[0] * k, q[1] * k, r * 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = drag && drag.vi === vi && drag.key === key ? '#ffd60a' : 'rgba(30,144,255,0.9)';
+      ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    });
   }
+
+  // ---------- Burchaklarni qo'lda surish ----------
+  var HANDLES = ['T', 'UL', 'UR', 'C', 'LL', 'LR', 'B'];
+  var drag = null; // {vi, key}
+  function setupHandles(vi) {
+    var canvas = $('#view' + vi + ' canvas.photo');
+    function toImg(e) {
+      var r = canvas.getBoundingClientRect(), ph = photos[vi];
+      return [(e.clientX - r.left) / r.width * ph.img.w, (e.clientY - r.top) / r.height * ph.img.h];
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      var ph = photos[vi]; if (!ph || !ph.hex) return;
+      var p = toImg(e), best = null, bd = Infinity;
+      HANDLES.forEach(function (key) {
+        var q = ph.hex[key], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (d < bd) { bd = d; best = key; }
+      });
+      // barmoq uchun kattaroq zona
+      var rect = canvas.getBoundingClientRect();
+      var reach = ph.img.w * (rect.width < 500 ? 0.11 : 0.07);
+      if (bd > reach) return;
+      drag = { vi: vi, key: best };
+      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      drawOverlay(vi);
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!drag || drag.vi !== vi) return;
+      var ph = photos[vi], p = toImg(e);
+      ph.hex[drag.key] = [Math.max(0, Math.min(ph.img.w, p[0])), Math.max(0, Math.min(ph.img.h, p[1]))];
+      resample(vi); drawOverlay(vi);
+    });
+    function end() {
+      if (!drag || drag.vi !== vi) return;
+      drag = null; recolor();
+      [0, 1].forEach(function (k) { if (photos[k] && photos[k].hex) drawOverlay(k); });
+    }
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+  }
+
+  var HANDLE_TIP = 'Ranglar aniqlandi ✓ Shtrix chiziqlar kubik qirralariga to‘g‘ri tushmasa, ko‘k burchak nuqtalarini barmoq bilan surib to‘g‘rilang — ranglar o‘zi qayta aniqlanadi.';
 
   function makeBitmap(src, sw, sh) {
     var dw = Math.min(900, sw);
@@ -190,6 +240,7 @@
     var input = $('input[type=file]', box);
     var canvas = $('canvas.photo', box);
     $('.cam-btn', box).addEventListener('click', function () { openCamera(vi); });
+    setupHandles(vi);
     input.addEventListener('change', function () {
       var f = input.files && input.files[0];
       if (!f) return;
@@ -210,13 +261,9 @@
         setTimeout(function () {
           var ph = { img: { w: w, h: h, data: data.data }, bitmap: bmp, hex: null, points: [], rgbs: [] };
           var r = D.detect(ph.img);
-          if (!r) {
-            photos[vi] = null;
-            st.textContent = 'Kubik topilmadi. «Kamera» tugmasi bilan kubikni chiziqlar ichiga joylab suratga oling.';
-            return;
-          }
-          ph.hex = r.hex;
-          showPhoto(vi, ph, 'Ranglar aniqlandi ✓ Xato bo‘lsa, «Kamera» bilan qayta suratga oling.');
+          // topilmasa — o'rtaga standart chiziqlar qo'yiladi, foydalanuvchi burchaklarni suradi
+          ph.hex = r ? r.hex : guideHex(w, h);
+          showPhoto(vi, ph, r ? HANDLE_TIP : 'Kubik avtomatik topilmadi. ' + HANDLE_TIP);
         }, 30);
       };
       img.src = URL.createObjectURL(f);
@@ -289,7 +336,7 @@
     var ph = { img: { w: w, h: h, data: cx.getImageData(0, 0, w, h).data }, bitmap: makeBitmap(c, w, h), hex: guideHex(w, h), points: [], rgbs: [] };
     var vi = cam.vi;
     closeCamera();
-    showPhoto(vi, ph, 'Ranglar aniqlandi ✓ Xato bo‘lsa, qayta suratga oling.');
+    showPhoto(vi, ph, HANDLE_TIP);
   }
   function closeCamera() {
     cancelAnimationFrame(cam.raf);
