@@ -139,3 +139,6 @@ svg.editor.big7 .st { stroke-width: .12; }
 svg.grid7 { width: 100%; display: block; background: #0a0b0f; border-radius: 8px; padding: 2px; }
 svg.grid7 .st { cursor: pointer; }
 svg.grid7 .st:hover { filter: brightness(1.2); }
+.view-head .dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
+.center-warn { color: var(--warn); font-size: 13px; margin: 4px 0 0; }
+.center-warn:empty { display: none; }
