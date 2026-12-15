@@ -1,4 +1,4 @@
-/* 7x7 bo'limi: kamera/rasmdan ranglar, yechim va bosqichma-bosqich o'rgatish */
+/* 7x7 bo'limi: har bir tomonni alohida rasmga olish, yechim va bosqichma-bosqich o'rgatish */
 (function () {
   'use strict';
   var N = 7;
@@ -11,71 +11,80 @@
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
 
-  // ---------- Ko'rinishlar ----------
-  var I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-  function mulMM(a, b) {
-    var r = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-    for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) for (var k = 0; k < 3; k++) r[i][j] += a[i][k] * b[k][j];
-    return r;
-  }
-  function transpose(m) { return [[m[0][0], m[1][0], m[2][0]], [m[0][1], m[1][1], m[2][1]], [m[0][2], m[1][2], m[2][2]]]; }
-  var CYC = [[0, 0, 1], [1, 0, 0], [0, 1, 0]];
-  var M2 = mulMM(NxN.rotMatrix([0, 1, 0], 1), NxN.rotMatrix([1, 0, 0], -2));
-  var VIEW2 = [M2, mulMM(CYC, M2), mulMM(CYC, mulMM(CYC, M2))];
-  var FACE_ORDER = { U: 0, F: 1, R: 2 };
-  var DISPLAY = cube.stickers.map(function (s, i) { return i; })
-    .filter(function (i) { return FACE_ORDER[cube.stickers[i].face] !== undefined; })
-    .sort(function (a, b) { return FACE_ORDER[cube.stickers[a].face] - FACE_ORDER[cube.stickers[b].face] || a - b; });
-  function realIndex(M, di) {
-    var Mi = transpose(M), s = cube.stickers[di];
-    return cube.find(NxN.mulMV(Mi, s.cubie), NxN.mulMV(Mi, s.normal));
-  }
-  var CNT = DISPLAY.length; // 147
-  var views = [{ colors: new Array(CNT).fill(null) }, { colors: new Array(CNT).fill(null) }];
+  // ---------- 6 ta tomon (suratga olish tartibida) ----------
+  // Rasmdagi katak (qator, ustun) = nxn.js dagi stiker (face, row, col) — FACE_FRAME bilan bir xil.
+  var SIDES = [
+    { f: 'F', name: 'Old tomon', up: 'rasm tepasida — Tepa tomon',
+      tip: 'Kubikni tepasi yuqorida qilib ushlang va sizga qaragan tomonini suratga oling. Shu ushlashni eslab qoling: bu «Old» va «Tepa» tomonlar.' },
+    { f: 'R', name: 'O‘ng tomon', up: 'rasm tepasida — Tepa tomon',
+      tip: 'Kubikni tepasini joyida qoldirib <b>chapga 90°</b> buring — avvalgi o‘ng tomon endi sizga qaraydi.' },
+    { f: 'B', name: 'Orqa tomon', up: 'rasm tepasida — Tepa tomon',
+      tip: 'Yana <b>chapga 90°</b> buring (tepa joyida qoladi).' },
+    { f: 'L', name: 'Chap tomon', up: 'rasm tepasida — Tepa tomon',
+      tip: 'Yana <b>chapga 90°</b> buring (tepa joyida qoladi).' },
+    { f: 'U', name: 'Tepa tomon', up: 'rasm pastida — Old tomon',
+      tip: 'Yana chapga burib Old tomonni sizga qaytaring. Keyin kubikni <b>tepasini o‘zingizga qaratib</b> engashtiring: Old tomon rasmning <b>pastida</b> bo‘lsin.' },
+    { f: 'D', name: 'Past tomon', up: 'rasm tepasida — Old tomon',
+      tip: 'Old tomon sizga qaragan holatdan kubikni <b>pastini o‘zingizga qaratib</b> engashtiring: Old tomon rasmning <b>tepasida</b> bo‘lsin.' }
+  ];
+  var FACE_IDX = {}; // f -> [stiker indekslari, qator bo'yicha]
+  SIDES.forEach(function (s) {
+    FACE_IDX[s.f] = [];
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+      FACE_IDX[s.f].push(cube.stickers.findIndex(function (x) { return x.face === s.f && x.row === r && x.col === c; }));
+    }
+  });
+  var faces = SIDES.map(function () { return { colors: new Array(PER).fill(null), photo: null }; });
   var brush = 'W';
+  function rotIdx(k) { var r = Math.floor(k / N), c = k % N; return (N - 1 - c) * N + r; } // soat strelkasi bo'yicha: yangi[k] = eski[rotIdx(k)]
+  function rotArr(a) { return a.map(function (_, k) { return a[rotIdx(k)]; }); }
 
-  // ---------- Muharrir (izometrik chizma) ----------
-  function iso(p) { var c30 = Math.cos(Math.PI / 6); return [(p[0] - p[2]) * c30, (p[0] + p[2]) * 0.5 - p[1]]; }
-  function basis(n) {
-    var u = Math.abs(n[1]) === 1 ? [1, 0, 0] : [0, 1, 0];
-    var v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
-    return [u, v];
-  }
-  function buildEditor(vi) {
-    var svg = $('#view' + vi + ' svg.editor'), NS = 'http://www.w3.org/2000/svg';
-    svg.innerHTML = '';
-    var E = N;
-    var hex = [[-E, E, -E], [E, E, -E], [E, -E, -E], [E, -E, E], [-E, -E, E], [-E, E, E]].map(iso);
-    var xs = hex.map(function (p) { return p[0]; }), ys = hex.map(function (p) { return p[1]; });
-    var pad = 0.4;
-    svg.setAttribute('viewBox', [Math.min.apply(null, xs) - pad, Math.min.apply(null, ys) - pad,
-      Math.max.apply(null, xs) - Math.min.apply(null, xs) + 2 * pad, Math.max.apply(null, ys) - Math.min.apply(null, ys) + 2 * pad].join(' '));
-    var body = document.createElementNS(NS, 'polygon');
-    body.setAttribute('points', hex.map(function (p) { return p.join(','); }).join(' '));
-    body.setAttribute('class', 'cube-body');
-    svg.appendChild(body);
-    DISPLAY.forEach(function (di, k) {
-      var s = cube.stickers[di], b = basis(s.normal);
-      var center = [0, 1, 2].map(function (i) { return s.cubie[i] + s.normal[i]; });
-      var pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (q) {
-        return iso([0, 1, 2].map(function (i) { return center[i] + (b[0][i] * q[0] + b[1][i] * q[1]) * 0.84; }));
-      });
-      var poly = document.createElementNS(NS, 'polygon');
-      poly.setAttribute('points', pts.map(function (p) { return p.join(','); }).join(' '));
-      poly.setAttribute('class', 'st'); poly.dataset.k = k;
-      poly.addEventListener('click', function () { views[vi].colors[k] = brush; refreshEditor(vi); });
-      svg.appendChild(poly);
+  // ---------- Kataklar (tekis 7x7) ----------
+  function buildCards() {
+    var box = $('#faces');
+    SIDES.forEach(function (s, i) {
+      var d = document.createElement('div');
+      d.className = 'view face-card'; d.id = 'face' + i;
+      d.innerHTML = '<div class="view-head"><h3>' + (i + 1) + '. ' + s.name + '</h3><span class="count">0 / ' + PER + '</span></div>' +
+        '<p class="small face-tip">' + s.tip + '</p>' +
+        '<div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm<input type="file" accept="image/*"></label>' +
+        '<button class="btn rot-btn" title="Rasm yon tomonga burilib qolgan bo‘lsa">⟳ Burish</button></div>' +
+        '<div class="photo-box"><canvas class="photo"></canvas><p class="photo-tip det-status"></p></div>' +
+        '<div class="grid-wrap"><div class="up-label">⬆ ' + s.up + '</div><svg class="grid7" viewBox="0 0 ' + N + ' ' + N + '"></svg></div>';
+      box.appendChild(d);
+      var svg = $('svg', d), NS = 'http://www.w3.org/2000/svg';
+      for (var k = 0; k < PER; k++) {
+        var rc = document.createElementNS(NS, 'rect');
+        rc.setAttribute('x', k % N + 0.05); rc.setAttribute('y', Math.floor(k / N) + 0.05);
+        rc.setAttribute('width', 0.9); rc.setAttribute('height', 0.9); rc.setAttribute('rx', 0.12);
+        rc.setAttribute('class', 'st'); rc.dataset.k = k;
+        (function (k) { rc.addEventListener('click', function () { faces[i].colors[k] = brush; refreshFace(i); }); })(k);
+        svg.appendChild(rc);
+      }
+      $('.cam-btn', d).addEventListener('click', function () { openCamera(i); });
+      $('.rot-btn', d).addEventListener('click', function () { rotateFace(i); });
+      setupUpload(i); setupHandles(i);
+      refreshFace(i);
     });
-    refreshEditor(vi);
   }
-  function refreshEditor(vi) {
-    var v = views[vi];
-    $$('#view' + vi + ' svg.editor polygon.st').forEach(function (p) {
-      var c = v.colors[+p.dataset.k];
+  function refreshFace(i) {
+    var f = faces[i];
+    $$('#face' + i + ' svg rect.st').forEach(function (p) {
+      var c = f.colors[+p.dataset.k];
       p.setAttribute('fill', c ? PAL[c] : '#3a3a44');
     });
-    $('#view' + vi + ' .count').textContent = v.colors.filter(Boolean).length + ' / ' + CNT;
-    if (photos && photos[vi] && photos[vi].hex) drawOverlay(vi);
+    $('#face' + i + ' .count').textContent = f.colors.filter(Boolean).length + ' / ' + PER;
+    $('#face' + i).classList.toggle('filled', f.colors.every(Boolean));
+    if (f.photo) drawOverlay(i);
+  }
+  function rotateFace(i) {
+    var f = faces[i];
+    f.colors = rotArr(f.colors);
+    if (f.photo) {
+      var q = f.photo.quad; f.photo.quad = [q[3], q[0], q[1], q[2]];
+      resample(i);
+    }
+    refreshFace(i);
   }
   function buildPalette() {
     var box = $('#palette');
@@ -90,118 +99,114 @@
   }
   function refreshPalette() { $$('#palette .swatch').forEach(function (b) { b.classList.toggle('on', b.dataset.c === brush); }); }
 
-  // ---------- Rasm va kamera ----------
-  var DET_W = 480;
-  var photos = [null, null];
-  var HANDLES = ['T', 'UL', 'UR', 'C', 'LL', 'LR', 'B'];
+  // ---------- Rasm, kamera, burchak nuqtalari ----------
+  var DET_W = 640;
   var drag = null;
-  var HANDLE_TIP = 'Ranglar aniqlandi ✓ Shtrix chiziqlar kubik qirralariga to‘g‘ri tushmasa, ko‘k burchak nuqtalarini barmoq bilan surib to‘g‘rilang — ranglar o‘zi qayta aniqlanadi.';
-  var GUIDE_SHAPE = {
-    T: [0.496, 0.168], UL: [0.160, 0.308], UR: [0.831, 0.302], C: [0.506, 0.534],
-    LL: [0.228, 0.680], LR: [0.775, 0.680], B: [0.500, 0.907]
-  };
-  function guideHex(w, h) {
-    var m = Math.min(w, h), x0 = (w - m) / 2, y0 = (h - m) / 2, hx = {};
-    Object.keys(GUIDE_SHAPE).forEach(function (k) { hx[k] = [x0 + GUIDE_SHAPE[k][0] * m, y0 + GUIDE_SHAPE[k][1] * m]; });
-    return hx;
+  var HANDLE_TIP = 'Shtrix to‘r tomon chetlariga to‘g‘ri tushmasa, 4 ta ko‘k burchak nuqtasini surib to‘g‘rilang — ranglar o‘zi qayta aniqlanadi.';
+  function guideQuad(w, h) {
+    var m = Math.min(w, h) * 0.72, x0 = (w - m) / 2, y0 = (h - m) / 2;
+    return [[x0, y0], [x0 + m, y0], [x0 + m, y0 + m], [x0, y0 + m]]; // TL, TR, BR, BL
+  }
+  function quadPt(q, u, v) {
+    var t = [q[0][0] + (q[1][0] - q[0][0]) * u, q[0][1] + (q[1][1] - q[0][1]) * u];
+    var b = [q[3][0] + (q[2][0] - q[3][0]) * u, q[3][1] + (q[2][1] - q[3][1]) * u];
+    return [t[0] + (b[0] - t[0]) * v, t[1] + (b[1] - t[1]) * v];
+  }
+  function samplePoints(q) {
+    var pts = [];
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) pts.push(quadPt(q, (c + 0.5) / N, (r + 0.5) / N));
+    return pts;
+  }
+  function sampleQuad(img, q) {
+    var pts = samplePoints(q);
+    var side = (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) + Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1])) / 2;
+    var r = Math.max(1, Math.round(side / N * 0.18));
+    return { points: pts, rgbs: pts.map(function (p) { return D.sampleColor(img, p, r); }) };
   }
   function recolor() {
-    if (photos[0] && photos[1]) {
-      var all = D.classify(photos[0].rgbs.concat(photos[1].rgbs), PER);
-      views[0].colors = all.slice(0, CNT); views[1].colors = all.slice(CNT);
+    var have = faces.map(function (f, i) { return f.photo ? i : -1; }).filter(function (i) { return i >= 0; });
+    if (have.length === 6) {
+      var all = D.classify([].concat.apply([], faces.map(function (f) { return f.photo.rgbs; })), PER);
+      faces.forEach(function (f, i) { f.colors = all.slice(i * PER, (i + 1) * PER); });
     } else {
-      [0, 1].forEach(function (vi) { if (photos[vi]) views[vi].colors = D.classify(photos[vi].rgbs); });
+      have.forEach(function (i) { faces[i].colors = D.classify(faces[i].photo.rgbs); });
     }
-    [0, 1].forEach(function (vi) { if (photos[vi]) refreshEditor(vi); });
+    have.forEach(refreshFace);
   }
-  function resample(vi) {
-    var ph = photos[vi], s = D.sampleAll(ph.img, ph.hex, N);
+  function resample(i) {
+    var ph = faces[i].photo, s = sampleQuad(ph.img, ph.quad);
     ph.points = s.points; ph.rgbs = s.rgbs;
   }
-  function bil(a, b, c, d, u, v) {
-    var t = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], o = [d[0] + (c[0] - d[0]) * u, d[1] + (c[1] - d[1]) * u];
-    return [t[0] + (o[0] - t[0]) * v, t[1] + (o[1] - t[1]) * v];
-  }
-  function drawGuide(ctx, hx, k, lw) {
-    function P(p) { return [p[0] * k, p[1] * k]; }
-    function line(a, b) { var p = P(a), q = P(b); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+  function drawGrid(ctx, q, k, lw) {
     ctx.save(); ctx.lineCap = 'round';
-    var faces = [[hx.T, hx.UR, hx.C, hx.UL], [hx.UL, hx.C, hx.B, hx.LL], [hx.C, hx.UR, hx.LR, hx.B]];
-    [['rgba(0,0,0,0.4)', lw + 2], ['rgba(255,255,255,0.95)', lw]].forEach(function (st) {
+    [['rgba(0,0,0,0.45)', lw + 2], ['rgba(255,255,255,0.95)', lw]].forEach(function (st) {
       ctx.strokeStyle = st[0]; ctx.lineWidth = st[1];
-      faces.forEach(function (q) {
-        for (var i = 0; i <= N; i++) {
-          var t = i / N, thin = i > 0 && i < N;
-          ctx.setLineDash(thin ? [lw * 2, lw * 2.5] : [lw * 4, lw * 3]);
-          ctx.globalAlpha = thin ? 0.7 : 1;
-          line(bil(q[0], q[1], q[2], q[3], t, 0), bil(q[0], q[1], q[2], q[3], t, 1));
-          line(bil(q[0], q[1], q[2], q[3], 0, t), bil(q[0], q[1], q[2], q[3], 1, t));
-        }
-      });
+      for (var i = 0; i <= N; i++) {
+        var t = i / N, thin = i > 0 && i < N;
+        ctx.setLineDash(thin ? [lw * 2, lw * 2.5] : [lw * 4, lw * 3]);
+        ctx.globalAlpha = thin ? 0.7 : 1;
+        [[quadPt(q, t, 0), quadPt(q, t, 1)], [quadPt(q, 0, t), quadPt(q, 1, t)]].forEach(function (l) {
+          ctx.beginPath(); ctx.moveTo(l[0][0] * k, l[0][1] * k); ctx.lineTo(l[1][0] * k, l[1][1] * k); ctx.stroke();
+        });
+      }
     });
     ctx.restore();
   }
-  function drawOverlay(vi) {
-    var ph = photos[vi], canvas = $('#view' + vi + ' canvas.photo'), ctx = canvas.getContext('2d');
+  function drawOverlay(i) {
+    var ph = faces[i].photo, canvas = $('#face' + i + ' canvas.photo'), ctx = canvas.getContext('2d');
     var k = canvas.width / ph.img.w;
     ctx.drawImage(ph.bitmap, 0, 0, canvas.width, canvas.height);
-    if (!ph.hex) return;
-    drawGuide(ctx, ph.hex, k, Math.max(1.5, canvas.width / 450));
-    var r = Math.max(3, canvas.width / 150);
-    ph.points.forEach(function (p, i) {
-      var c = views[vi].colors[i];
+    drawGrid(ctx, ph.quad, k, Math.max(1.5, canvas.width / 400));
+    var r = Math.max(3, canvas.width / 110);
+    ph.points.forEach(function (p, j) {
+      var c = faces[i].colors[j];
       ctx.beginPath(); ctx.arc(p[0] * k, p[1] * k, r, 0, Math.PI * 2);
       ctx.fillStyle = c ? PAL[c] : '#888'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#000'; ctx.stroke();
     });
-    var hr = Math.max(7, canvas.width / 65);
-    HANDLES.forEach(function (key) {
-      var q = ph.hex[key];
+    var hr = Math.max(8, canvas.width / 50);
+    ph.quad.forEach(function (q, j) {
       ctx.beginPath(); ctx.arc(q[0] * k, q[1] * k, hr, 0, Math.PI * 2);
-      ctx.fillStyle = drag && drag.vi === vi && drag.key === key ? '#ffd60a' : 'rgba(30,144,255,0.9)';
+      ctx.fillStyle = drag && drag.i === i && drag.j === j ? '#ffd60a' : 'rgba(30,144,255,0.9)';
       ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
     });
   }
-  function setupHandles(vi) {
-    var canvas = $('#view' + vi + ' canvas.photo');
+  function setupHandles(i) {
+    var canvas = $('#face' + i + ' canvas.photo');
     function toImg(e) {
-      var r = canvas.getBoundingClientRect(), ph = photos[vi];
+      var r = canvas.getBoundingClientRect(), ph = faces[i].photo;
       return [(e.clientX - r.left) / r.width * ph.img.w, (e.clientY - r.top) / r.height * ph.img.h];
     }
     canvas.addEventListener('pointerdown', function (e) {
-      var ph = photos[vi]; if (!ph || !ph.hex) return;
-      var p = toImg(e), best = null, bd = Infinity;
-      HANDLES.forEach(function (key) { var q = ph.hex[key], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = key; } });
-      var rect = canvas.getBoundingClientRect();
-      if (bd > ph.img.w * (rect.width < 500 ? 0.11 : 0.07)) return;
-      drag = { vi: vi, key: best }; canvas.setPointerCapture(e.pointerId); e.preventDefault(); drawOverlay(vi);
+      var ph = faces[i].photo; if (!ph) return;
+      var p = toImg(e), best = -1, bd = Infinity;
+      ph.quad.forEach(function (q, j) { var d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = j; } });
+      if (bd > ph.img.w * 0.14) return;
+      drag = { i: i, j: best }; canvas.setPointerCapture(e.pointerId); e.preventDefault(); drawOverlay(i);
     });
     canvas.addEventListener('pointermove', function (e) {
-      if (!drag || drag.vi !== vi) return;
-      var ph = photos[vi], p = toImg(e);
-      ph.hex[drag.key] = [Math.max(0, Math.min(ph.img.w, p[0])), Math.max(0, Math.min(ph.img.h, p[1]))];
-      resample(vi); drawOverlay(vi);
+      if (!drag || drag.i !== i) return;
+      var ph = faces[i].photo, p = toImg(e);
+      ph.quad[drag.j] = [Math.max(0, Math.min(ph.img.w, p[0])), Math.max(0, Math.min(ph.img.h, p[1]))];
+      resample(i); drawOverlay(i);
     });
-    function end() { if (!drag || drag.vi !== vi) return; drag = null; recolor(); [0, 1].forEach(function (k) { if (photos[k]) drawOverlay(k); }); }
+    function end() { if (!drag || drag.i !== i) return; drag = null; recolor(); refreshFace(i); }
     canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
   }
   function makeBitmap(src, sw, sh) {
-    var dw = Math.min(1100, sw), bmp = document.createElement('canvas');
+    var dw = Math.min(900, sw), bmp = document.createElement('canvas');
     bmp.width = dw; bmp.height = Math.round(sh * dw / sw);
     bmp.getContext('2d').drawImage(src, 0, 0, bmp.width, bmp.height);
     return bmp;
   }
-  function showPhoto(vi, ph, status) {
-    var box = $('#view' + vi), canvas = $('canvas.photo', box);
+  function showPhoto(i, ph, status) {
+    var box = $('#face' + i), canvas = $('canvas.photo', box);
     canvas.width = ph.bitmap.width; canvas.height = ph.bitmap.height;
-    photos[vi] = ph; box.classList.add('has-photo');
-    resample(vi); recolor();
-    [0, 1].forEach(function (k) { if (photos[k]) drawOverlay(k); });
+    faces[i].photo = ph; box.classList.add('has-photo');
+    resample(i); recolor(); refreshFace(i);
     $('.det-status', box).textContent = status;
   }
-  function setupPhoto(vi) {
-    var box = $('#view' + vi), input = $('input[type=file]', box);
-    $('.cam-btn', box).addEventListener('click', function () { openCamera(vi); });
-    setupHandles(vi);
+  function setupUpload(i) {
+    var box = $('#face' + i), input = $('input[type=file]', box);
     input.addEventListener('change', function () {
       var f = input.files && input.files[0]; if (!f) return;
       var img = new Image();
@@ -209,55 +214,47 @@
         var w = DET_W, h = Math.round(img.height * DET_W / img.width);
         var c = document.createElement('canvas'); c.width = w; c.height = h;
         var cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
-        var data = cx.getImageData(0, 0, w, h);
-        var bmp = makeBitmap(img, img.width, img.height);
+        var ph = { img: { w: w, h: h, data: cx.getImageData(0, 0, w, h).data }, bitmap: makeBitmap(img, img.width, img.height), quad: guideQuad(w, h), points: [], rgbs: [] };
         URL.revokeObjectURL(img.src);
-        $('.det-status', box).textContent = 'Aniqlanmoqda…';
-        setTimeout(function () {
-          var ph = { img: { w: w, h: h, data: data.data }, bitmap: bmp, hex: null, points: [], rgbs: [] };
-          var r = D.detect(ph.img);
-          ph.hex = r ? r.hex : guideHex(w, h);
-          showPhoto(vi, ph, r ? HANDLE_TIP : 'Kubik avtomatik topilmadi. ' + HANDLE_TIP);
-        }, 30);
+        showPhoto(i, ph, HANDLE_TIP);
       };
       img.src = URL.createObjectURL(f);
     });
   }
-  var cam = { vi: 0, stream: null, raf: 0, hex: null, live: null, last: 0 };
-  function openCamera(vi) {
-    cam.vi = vi;
-    $('#cam-tip').textContent = vi === 0
-      ? '1-rasm: kubikning tepa tomoni yuqorida, bir burchagi sizga qaragan bo‘lsin. Kubikni shtrix chiziqlar ichiga to‘liq joylang.'
-      : '2-rasm: kubikni boshi bilan pastga ag‘daring — avval ko‘rinmagan 3 tomon ko‘rinsin. Kubikni shtrix chiziqlar ichiga joylang.';
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFallback(vi); return; }
+  var cam = { i: 0, stream: null, raf: 0, quad: null, live: null, last: 0 };
+  function openCamera(i) {
+    cam.i = i;
+    var s = SIDES[i];
+    $('#cam-tip').innerHTML = '<b>' + (i + 1) + '. ' + s.name + '</b> (' + s.up + '). ' + s.tip + ' Tomonni shtrix to‘r ichiga to‘liq joylang.';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFallback(i); return; }
     var video = $('#cam-video');
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false })
       .then(function (stream) { cam.stream = stream; video.srcObject = stream; return video.play(); })
-      .then(function () { $('#cam').hidden = false; document.body.classList.add('no-scroll'); cam.hex = null; cam.live = null; cam.raf = requestAnimationFrame(camFrame); })
-      .catch(function () { closeCamera(); camFallback(vi); });
+      .then(function () { $('#cam').hidden = false; document.body.classList.add('no-scroll'); cam.quad = null; cam.live = null; cam.raf = requestAnimationFrame(camFrame); })
+      .catch(function () { closeCamera(); camFallback(i); });
   }
-  function camFallback(vi) {
-    $('#view' + vi).classList.add('has-photo');
-    $('#view' + vi + ' .det-status').textContent = 'Kamera ochilmadi (brauzer ruxsat bermadi). Rasm yuklash orqali davom eting.';
-    $('#view' + vi + ' input[type=file]').click();
+  function camFallback(i) {
+    $('#face' + i).classList.add('has-photo');
+    $('#face' + i + ' .det-status').textContent = 'Kamera ochilmadi (brauzer ruxsat bermadi). Rasm yuklash orqali davom eting.';
+    $('#face' + i + ' input[type=file]').click();
   }
   function camFrame(ts) {
     var video = $('#cam-video'), canvas = $('#cam-canvas'), w = video.videoWidth, h = video.videoHeight;
     if (w && h) {
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.hex = null; }
-      if (!cam.hex) cam.hex = guideHex(w, h);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam.quad = null; }
+      if (!cam.quad) cam.quad = guideQuad(w, h);
       var ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(video, 0, 0, w, h);
-      if (!cam.live || ts - cam.last > 400) {
+      if (!cam.live || ts - cam.last > 300) {
         cam.last = ts;
-        var s = D.sampleAll({ w: w, h: h, data: ctx.getImageData(0, 0, w, h).data }, cam.hex, N);
+        var s = sampleQuad({ w: w, h: h, data: ctx.getImageData(0, 0, w, h).data }, cam.quad);
         cam.live = { points: s.points, colors: D.classify(s.rgbs) };
       }
-      drawGuide(ctx, cam.hex, 1, Math.max(2, w / 360));
-      var r = Math.max(4, w / 110);
-      cam.live.points.forEach(function (p, i) {
+      drawGrid(ctx, cam.quad, 1, Math.max(2, w / 300));
+      var r = Math.max(4, w / 90);
+      cam.live.points.forEach(function (p, j) {
         ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
-        ctx.fillStyle = PAL[cam.live.colors[i]]; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#000'; ctx.stroke();
+        ctx.fillStyle = PAL[cam.live.colors[j]]; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#000'; ctx.stroke();
       });
     }
     cam.raf = requestAnimationFrame(camFrame);
@@ -267,10 +264,12 @@
     if (!w || !h) return;
     var c = document.createElement('canvas'); c.width = w; c.height = h;
     var cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(video, 0, 0, w, h);
-    var ph = { img: { w: w, h: h, data: cx.getImageData(0, 0, w, h).data }, bitmap: makeBitmap(c, w, h), hex: guideHex(w, h), points: [], rgbs: [] };
-    var vi = cam.vi;
+    var ph = { img: { w: w, h: h, data: cx.getImageData(0, 0, w, h).data }, bitmap: makeBitmap(c, w, h), quad: guideQuad(w, h), points: [], rgbs: [] };
+    var i = cam.i;
     closeCamera();
-    showPhoto(vi, ph, HANDLE_TIP);
+    showPhoto(i, ph, HANDLE_TIP);
+    var nextI = faces.findIndex(function (f) { return !f.photo; });
+    if (nextI >= 0) $('#face' + nextI).scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function closeCamera() {
     cancelAnimationFrame(cam.raf);
@@ -280,20 +279,27 @@
   }
 
   // ---------- Holat ----------
-  function colorsFromViews(variant) {
-    var colors = new Array(cube.size).fill(null);
-    DISPLAY.forEach(function (di, k) {
-      colors[realIndex(I3, di)] = views[0].colors[k];
-      colors[realIndex(VIEW2[variant], di)] = views[1].colors[k];
-    });
-    return colors;
+  function stateFrom(arrs) {
+    var st = new Array(cube.size).fill(null);
+    SIDES.forEach(function (s, i) { FACE_IDX[s.f].forEach(function (si, k) { st[si] = arrs[i][k]; }); });
+    return st;
   }
-  function fillViews(state) {
-    DISPLAY.forEach(function (di, k) {
-      views[0].colors[k] = state[realIndex(I3, di)];
-      views[1].colors[k] = state[realIndex(M2, di)];
-    });
-    refreshEditor(0); refreshEditor(1);
+  // Ranglar to'g'ri, lekin ba'zi tomon(lar) burilgan holda olingan bo'lsa — to'g'ri burilishni topadi.
+  function findState() {
+    var base = faces.map(function (f) { return f.colors; });
+    var first = cube.validate(stateFrom(base));
+    if (!first) return { state: stateFrom(base), rot: [0, 0, 0, 0, 0, 0] };
+    if (base.some(function (a) { return a.some(function (x) { return !x; }); }) || /^Har bir rangdan/.test(first)) return { error: first };
+    var rots = base.map(function (a) { var r = [a]; for (var k = 1; k < 4; k++) r.push(rotArr(r[k - 1])); return r; });
+    for (var code = 1; code < 4096; code++) {
+      var rot = [0, 1, 2, 3, 4, 5].map(function (j) { return (code >> (2 * j)) & 3; });
+      var st = stateFrom(rot.map(function (r, j) { return rots[j][r]; }));
+      if (!cube.validate(st)) return { state: st, rot: rot };
+    }
+    return { error: first + '<br>Har bir tomon ko‘rsatilgan yo‘nalishda olinganini tekshiring.' };
+  }
+  function fillFaces(state) {
+    SIDES.forEach(function (s, i) { faces[i].colors = FACE_IDX[s.f].map(function (si) { return state[si]; }); refreshFace(i); });
   }
   var SCHEME = { U: 'W', F: 'G', R: 'R', D: 'Y', B: 'B', L: 'O' };
 
@@ -318,13 +324,13 @@
   }
 
   function buildPlan() {
-    var state = null, err = null;
-    for (var v = 0; v < 3; v++) {
-      var cols = colorsFromViews(v), e = cube.validate(cols);
-      if (!e) { state = cols; break; }
-      if (v === 0) err = e;
+    var fs = findState();
+    if (fs.error) return { error: fs.error };
+    var state = fs.state;
+    var rotated = SIDES.filter(function (sd, i) { return fs.rot[i]; }).map(function (sd) { return sd.name; });
+    if (fs.rot.some(Boolean)) {
+      fs.rot.forEach(function (r, i) { if (r) faces[i].colors = rotArr4(faces[i].colors, r); refreshFace(i); });
     }
-    if (!state) return { error: err };
     var r = cube.solve(state);
     if (!r.solved) return { error: 'Yechim topilmadi — ranglarni tekshiring.' };
     var items = [], blocks = [], stages = [];
@@ -344,8 +350,9 @@
       sInfo.to = items.length; sInfo.blockTo = blocks.length;
       stages.push(sInfo);
     });
-    return { start: state, items: items, blocks: blocks, stages: stages, scheme: r.scheme };
+    return { rotated: rotated, start: state, items: items, blocks: blocks, stages: stages, scheme: r.scheme };
   }
+  function rotArr4(a, r) { for (var k = 0; k < r; k++) a = rotArr(a); return a; }
   function stateAt(i) {
     var st = plan.start;
     for (var k = 0; k < i; k++) st = cube.apply(st, plan.items[k].move);
@@ -429,9 +436,10 @@
     plan = p; pos = 0; playing = false;
     $('#result').hidden = false;
     player.resize(); player.setState(plan.start); renderPlan();
-    $('#hold').innerHTML = 'Kubikni <b>1-rasmdagidek</b> ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan chap tomonda <b>' +
+    $('#hold').innerHTML = 'Kubikni <b>«Old tomon» rasmidagidek</b> ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
       NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>. Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
-      plan.items.length + ' ta harakat (kompyuter usuli; uzun, lekin har bir blok tushunarli).';
+      plan.items.length + ' ta harakat (kompyuter usuli; uzun, lekin har bir blok tushunarli).' +
+      (plan.rotated.length ? '<br><span class="muted">Eslatma: ' + plan.rotated.join(', ') + ' rasmi yon tomonga burilgan ekan — avtomatik to‘g‘rilandi.</span>' : '');
     $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -495,7 +503,7 @@
   }
 
   function init() {
-    buildPalette(); buildEditor(0); buildEditor(1); setupPhoto(0); setupPhoto(1);
+    buildPalette(); buildCards();
     $('#cam-shot').addEventListener('click', capture);
     $('#cam-close').addEventListener('click', closeCamera);
     player = new NxNRender.Renderer($('#player'), cube);
@@ -508,12 +516,11 @@
       for (var i = 0; i < 80; i++) seq.push(all[Math.floor(Math.random() * all.length)]);
       // markaziy qatlamlarni burmasdan (sxema o'zgarmasligi uchun)
       seq = seq.filter(function (m) { return m.layers[0] !== (N + 1) / 2; });
-      fillViews(cube.applyAll(cube.solved(SCHEME), seq));
+      fillFaces(cube.applyAll(cube.solved(SCHEME), seq));
     });
-    $('#btn-solved').addEventListener('click', function () { fillViews(cube.solved(SCHEME)); });
+    $('#btn-solved').addEventListener('click', function () { fillFaces(cube.solved(SCHEME)); });
     $('#btn-clear').addEventListener('click', function () {
-      photos = [null, null];
-      views.forEach(function (v, i) { v.colors.fill(null); refreshEditor(i); $('#view' + i).classList.remove('has-photo'); $('#view' + i + ' input[type=file]').value = ''; });
+      faces.forEach(function (f, i) { f.colors.fill(null); f.photo = null; $('#face' + i).classList.remove('has-photo'); $('#face' + i + ' input[type=file]').value = ''; refreshFace(i); });
     });
     $('#btn-next').addEventListener('click', function () { playing = false; next(); });
     $('#btn-prev').addEventListener('click', function () { playing = false; prev(); });
