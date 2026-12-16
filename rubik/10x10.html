@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10×10 Kubik Rubikni yig‘ishni o‘rganing</title>
+<meta name="claude:search" content="Uzbek-language 10x10 Rubik's cube solver and tutor. Photograph all six sides of the cube one by one with a live camera guide (or paint the 600 stickers by hand), then follow an animated 3D step-by-step solution grouped into stages: centers, edge pairing and a final 3x3 stage, using block commutators and a two-phase 3x3 solver. Includes a notation guide for inner-layer and wide moves and a formula trainer.">
+<meta name="description" content="10×10 Kubik Rubik yechuvchi: kubikni 6 ta tomonini rasmga oling va bosqichma-bosqich yig‘ishni o‘rganing.">
+<link rel="stylesheet" href="style.css?v=15">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="crumbs"><a href="./">← 2×2 kubik</a> · <a href="3x3.html">3×3 kubik</a></p>
+    <h1>10×10 Kubik Rubikni yig‘ishni o‘rganing</h1>
+    <p>Kubikning 6 ta tomonini alohida rasmga oling — sayt 600 ta stiker rangini aniqlaydi va yig‘ishni bosqichma-bosqich 3D animatsiya bilan ko‘rsatadi.</p>
+    <nav><a href="#input">1. Ranglarni kiritish</a><a href="#result">2. Yechim</a><a href="#learn">3. Usul va formulalar</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="input" class="card">
+    <h2>1. Kubikning 6 ta tomonini rasmga oling</h2>
+    <ol class="howto">
+      <li>Kubikning <b>har bir tomonini alohida</b>, to‘g‘ridan (qiyshaytirmasdan) suratga oling — jami 6 ta rasm.</li>
+      <li>Juft kubikda qo‘zg‘almas markaz yo‘q, shuning uchun tomonlar <b>joyi</b> bilan ataladi: old, o‘ng, orqa, chap, tepa, past. Avval kubikni bir holatda ushlang va butun suratga olish davomida tepa–old tomonlarni adashtirmang. Har bir kartochkada kubikni qanday ushlash yozilgan.</li>
+      <li><b>«Kamera»</b> ni bosing — ekranda 10×10 shtrix to‘r chiqadi. Tomonni to‘r ichiga joylang: har bir katakdagi nuqta rangni jonli ko‘rsatadi. Yorug‘ joyda oling.</li>
+      <li>To‘r tomon chetiga to‘g‘ri tushmasa, <b>4 ta ko‘k burchak nuqtasini</b> surib to‘g‘rilang. Xato rangni pastdagi rangni tanlab katakni bosib tuzating.</li>
+      <li>Rasm yon tomonga burilib qolsa — <b>«⟳ Burish»</b>. Unutsangiz ham sayt o‘zi to‘g‘ri burilishni topishga harakat qiladi.</li>
+    </ol>
+
+    <div class="palette-row">
+      <span class="muted">Qo‘lda tuzatish uchun rang:</span>
+      <div id="palette"></div>
+    </div>
+
+    <div id="faces" class="views faces"></div>
+
+    <div class="actions">
+      <button id="btn-solve" class="btn primary big">🧩 Yechimni ko‘rsat</button>
+      <button id="btn-example" class="btn">🎲 Namuna: aralash kubik</button>
+      <button id="btn-solved" class="btn">Yig‘ilgan kubik</button>
+      <button id="btn-clear" class="btn ghost">Tozalash</button>
+    </div>
+    <div id="error" class="error"></div>
+  </section>
+
+  <section id="result" class="card" hidden>
+    <h2>2. Bosqichma-bosqich yechim</h2>
+    <p id="hold" class="hold"></p>
+    <div class="player-grid">
+      <div class="player-col">
+        <canvas id="player"></canvas>
+        <div id="now" class="now"></div>
+        <div class="progress"><div id="bar"></div></div>
+        <div class="controls">
+          <button id="btn-bprev" class="btn" title="Oldingi blok">⏮ Blok</button>
+          <button id="btn-prev" class="btn" title="Orqaga">◀</button>
+          <button id="btn-next" class="btn primary" title="Keyingi harakat">Keyingi ▶</button>
+          <button id="btn-bnext" class="btn" title="Keyingi blok">Blok ⏭</button>
+          <button id="btn-play" class="btn">▶ Avtomatik</button>
+        </div>
+        <div class="controls small">
+          <span id="progress" class="muted">0 / 0</span>
+          <label class="muted">Tezlik <input id="speed" type="range" min="0.5" max="8" step="0.5" value="1"></label>
+          <button id="btn-view" class="btn ghost small">Ko‘rinishni tiklash</button>
+        </div>
+        <div id="block" class="block"></div>
+        <p class="muted small">Oq ramkadagi stikerlar — hozir buriladigan qatlam. Kubikni barmoq bilan aylantirib ko‘rish mumkin.</p>
+      </div>
+      <div id="steps" class="steps"></div>
+    </div>
+  </section>
+
+  <section id="learn" class="card">
+    <h2>3. 10×10 qanday yig‘iladi</h2>
+    <p>Katta kubiklar <b>«reduksiya»</b> usulida yig‘iladi: avval 10×10 ni katta 3×3 ga aylantiramiz, keyin uni oddiy 3×3 kabi yig‘amiz.</p>
+    <div class="method">
+      <ol>
+        <li><b>Markazlar.</b> Har tomonda 64 ta markaz bo‘lagi bor (8×8). Juft kubikda qo‘zg‘almas markaz yo‘q — ranglar tartibi burchaklarga qarab aniqlanadi (oq qarshisida sariq, yashil qarshisida ko‘k, qizil qarshisida to‘q sariq). Hammasini bir rangga yig‘amiz: avval oq va sariq, keyin qolgan 4 tomon.</li>
+        <li><b>Qirralarni juftlash.</b> Har bir qirrada 8 ta bo‘lak (wing). Hammasini bir xil rangga keltirib, 12 ta «katta qirra» hosil qilamiz.</li>
+        <li><b>3×3 kabi yig‘ish.</b> Endi faqat tashqi tomonlarni burib, oddiy 3×3 usulida yig‘amiz.</li>
+        <li><b>Paritet.</b> Juft kubikda 3×3 da bo‘lmaydigan ikki holat bor: bitta qirra teskari (OLL paritet) yoki ikki qirra o‘rin almashgan (PLL paritet). Ular maxsus formulalar bilan tuziladi.</li>
+      </ol>
+      <p class="muted small">Saytdagi yechim kompyuter qidiruvi bilan topiladi: har bir qadamda minglab qisqa formulalar ichidan eng foydalisi tanlanadi, oxirgi 3×3 qismi esa eng qisqa yo‘l bilan hisoblanadi. Jami taxminan 1150–1300 harakat.</p>
+    </div>
+
+    <div id="demo-wrap" class="demo-wrap">
+      <canvas id="demo"></canvas>
+      <div id="demo-cap" class="demo-cap muted">Formula yonidagi «Ko‘rsat» tugmasini bosing.</div>
+    </div>
+    <div id="algs"></div>
+  </section>
+</main>
+<footer class="wrap muted small">10×10 Kubik Rubik o‘quv sayti · Barcha hisob-kitoblar brauzeringizda bajariladi, rasmlar hech qayerga yuborilmaydi.</footer>
+
+<div id="cam" class="cam" hidden>
+  <div class="cam-box">
+    <canvas id="cam-canvas"></canvas>
+    <p id="cam-tip"></p>
+    <div class="cam-actions">
+      <button id="cam-shot" class="btn primary big">📸 Suratga olish</button>
+      <button id="cam-close" class="btn">Yopish</button>
+    </div>
+  </div>
+</div>
+<video id="cam-video" playsinline muted hidden></video>
+
+<script src="nxn.js?v=15"></script>
+<script src="detect.js?v=15"></script>
+<script src="render-nxn.js?v=15"></script>
+<script src="vendor/cubejs-cube.js?v=15"></script>
+<script src="vendor/cubejs-solve.js?v=15"></script>
+<script src="ui.js?v=15"></script>
+<script>window.CUBE_N = 10;</script>
+<script src="app7.js?v=15"></script>
+</body>
+</html>
