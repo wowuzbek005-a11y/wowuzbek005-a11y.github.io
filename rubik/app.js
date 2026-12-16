@@ -295,7 +295,7 @@
     navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false
     }).then(function (stream) {
-      cam.stream = stream;
+      cam.stream = stream; if (window.UI) UI.torch(stream);
       video.srcObject = stream;
       return video.play();
     }).then(function () {
@@ -559,14 +559,14 @@
       return;
     }
     plan = p; pos = 0; playing = false;
-    $('#result').hidden = false;
+    $('#result').hidden = false; if (window.UI) UI.show('result');
     $$('.mode-tab').forEach(function (t) { t.classList.toggle('on', t.dataset.mode === mode); });
     player.resize();
     player.setState(plan.start);
     renderPlan();
     $('#hold').innerHTML = 'Kubikni <b>1-rasmdagidek</b> ushlang va butun yechim davomida aylantirmang ' +
       '(faqat qatlamlarni buring). Chap tomondagi 3D kubik ham xuddi shu holatda turibdi.';
-    $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
   }
 
   // ---------- Formulalar bo'limi ----------
