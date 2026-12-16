@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3×3 Kubik Rubikni yig‘ishni o‘rganing</title>
+<meta name="claude:search" content="Uzbek-language 3x3 Rubik's cube solver and tutor. Photograph the cube twice (three sides per photo) with a live camera guide, then follow an animated 3D shortest-path solution of about 20 moves found with a two-phase solver. Includes the beginner layer-by-layer method with a formula trainer.">
+<meta name="description" content="3×3 Kubik Rubik yechuvchi: kubikni ikki tomondan rasmga oling va bosqichma-bosqich yig‘ishni o‘rganing.">
+<link rel="stylesheet" href="style.css?v=12">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="crumbs"><a href="./">← 2×2 kubik</a> · <a href="7x7.html">7×7 kubik</a></p>
+    <h1>3×3 Kubik Rubikni yig‘ishni o‘rganing</h1>
+    <p>Kubikni ikki tomondan rasmga oling — sayt 54 ta stiker rangini aniqlaydi va eng qisqa yo‘l bilan (~20 harakat) yig‘ishni 3D animatsiyada ko‘rsatadi.</p>
+    <nav><a href="#input">1. Ranglarni kiritish</a><a href="#result">2. Yechim</a><a href="#learn">3. Usul va formulalar</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="input" class="card">
+    <h2>1. Kubikni ikki tomondan rasmga oling</h2>
+    <ol class="howto">
+      <li><b>1-rasm:</b> tepa tomoni va oldidagi ikki tomoni ko‘rinsin (burchagi sizga qarab).</li>
+      <li><b>2-rasm:</b> kubikni boshi bilan pastga ag‘daring — qolgan 3 tomon ko‘rinsin.</li>
+      <li><b>«Kamera»</b> ni bosing va kubikni shtrix chiziqlar ichiga joylang. Yorug‘ joyda oling.</li>
+      <li>Chiziqlar mos tushmasa, <b>ko‘k burchak nuqtalarini</b> surib to‘g‘rilang. Xato rangni pastdagi rangni tanlab chizmadagi katakni bosib tuzating.</li>
+      <li>Har bir rangdan aynan <b>9 tadan</b> bo‘lishi kerak.</li>
+    </ol>
+
+    <div class="palette-row">
+      <span class="muted">Qo‘lda tuzatish uchun rang:</span>
+      <div id="palette"></div>
+    </div>
+
+    <div class="views">
+      <div class="view" id="view0">
+        <div class="view-head"><h3>1-rasm</h3><span class="count">0 / 27</span></div>
+        <div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm yuklash<input type="file" accept="image/*"></label></div>
+        <div class="photo-box"><canvas class="photo"></canvas><p class="photo-tip det-status"></p></div>
+        <svg class="editor"></svg>
+        <p class="muted small">Tepa, chap-old va o‘ng-old tomonlar.</p>
+      </div>
+      <div class="view" id="view1">
+        <div class="view-head"><h3>2-rasm</h3><span class="count">0 / 27</span></div>
+        <div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm yuklash<input type="file" accept="image/*"></label></div>
+        <div class="photo-box"><canvas class="photo"></canvas><p class="photo-tip det-status"></p></div>
+        <svg class="editor"></svg>
+        <p class="muted small">Ag‘darilgandan keyingi tepa, chap va o‘ng tomonlar.</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btn-solve" class="btn primary big">🧩 Yechimni ko‘rsat</button>
+      <button id="btn-example" class="btn">🎲 Namuna: aralash kubik</button>
+      <button id="btn-solved" class="btn">Yig‘ilgan kubik</button>
+      <button id="btn-clear" class="btn ghost">Tozalash</button>
+    </div>
+    <div id="error" class="error"></div>
+  </section>
+
+  <section id="result" class="card" hidden>
+    <h2>2. Bosqichma-bosqich yechim</h2>
+    <p id="hold" class="hold"></p>
+    <div class="player-grid">
+      <div class="player-col">
+        <canvas id="player"></canvas>
+        <div id="now" class="now"></div>
+        <div class="progress"><div id="bar"></div></div>
+        <div class="controls">
+          <button id="btn-bprev" class="btn" title="Oldingi blok">⏮ Blok</button>
+          <button id="btn-prev" class="btn" title="Orqaga">◀</button>
+          <button id="btn-next" class="btn primary" title="Keyingi harakat">Keyingi ▶</button>
+          <button id="btn-bnext" class="btn" title="Keyingi blok">Blok ⏭</button>
+          <button id="btn-play" class="btn">▶ Avtomatik</button>
+        </div>
+        <div class="controls small">
+          <span id="progress" class="muted">0 / 0</span>
+          <label class="muted">Tezlik <input id="speed" type="range" min="0.5" max="8" step="0.5" value="1"></label>
+          <button id="btn-view" class="btn ghost small">Ko‘rinishni tiklash</button>
+        </div>
+        <div id="block" class="block"></div>
+        <p class="muted small">Oq ramkadagi stikerlar — hozir buriladigan qatlam. Kubikni barmoq bilan aylantirib ko‘rish mumkin.</p>
+      </div>
+      <div id="steps" class="steps"></div>
+    </div>
+  </section>
+
+  <section id="learn" class="card">
+    <h2>3. 3×3 ni o‘zingiz yig‘ishni o‘rganing</h2>
+    <p>Sayt bergan yechim eng qisqa, lekin uni yodlab bo‘lmaydi. Kubikni o‘zingiz yig‘ish uchun <b>qatlamma-qatlam</b> (boshlovchilar) usulini o‘rganing — 7 qadam va 8 ta formula.</p>
+    <div class="method">
+      <ol>
+        <li><b>Oq xoch.</b> Oq markaz atrofiga 4 ta oq qirrani qo‘ying, yon ranglari yon markazlarga mos bo‘lsin. Formula kerak emas — mashq qiling.</li>
+        <li><b>Oq burchaklar.</b> Burchakni joyining ustiga keltirib, <span class="mv">R U R' U'</span> ni burchak to‘g‘ri tushguncha takrorlang.</li>
+        <li><b>O‘rta qatlam.</b> Kubikni oq tomoni pastga qaratib ushlang. Tepadagi qirrani o‘ng yoki chapga tushiring.</li>
+        <li><b>Sariq xoch.</b> <span class="mv">F R U R' U' F'</span> — nuqta → «L» → chiziq → xoch.</li>
+        <li><b>Sariq tomon.</b> Sune formulasi bilan butun tepa sariq bo‘ladi.</li>
+        <li><b>Oxirgi qatlam burchaklari.</b> Burchaklarni joyiga qo‘yish.</li>
+        <li><b>Oxirgi qatlam qirralari.</b> U-perm — kubik tayyor!</li>
+      </ol>
+      <p class="muted small">Boshlovchilar usuli taxminan 100–150 harakat. Tezkor yig‘uvchilar (CFOP usuli) ~55 harakat, kompyuterning eng qisqa yo‘li ~20 harakat.</p>
+    </div>
+
+    <div id="demo-wrap" class="demo-wrap">
+      <canvas id="demo"></canvas>
+      <div id="demo-cap" class="demo-cap muted">Formula yonidagi «Ko‘rsat» tugmasini bosing.</div>
+    </div>
+    <div id="algs"></div>
+  </section>
+</main>
+<footer class="wrap muted small">3×3 Kubik Rubik o‘quv sayti · Barcha hisob-kitoblar brauzeringizda bajariladi, rasmlar hech qayerga yuborilmaydi.</footer>
+
+<div id="cam" class="cam" hidden>
+  <div class="cam-box">
+    <canvas id="cam-canvas"></canvas>
+    <p id="cam-tip"></p>
+    <div class="cam-actions">
+      <button id="cam-shot" class="btn primary big">📸 Suratga olish</button>
+      <button id="cam-close" class="btn">Yopish</button>
+    </div>
+  </div>
+</div>
+<video id="cam-video" playsinline muted hidden></video>
+
+<script src="nxn.js?v=12"></script>
+<script src="detect.js?v=12"></script>
+<script src="render-nxn.js?v=12"></script>
+<script src="vendor/cubejs-cube.js?v=12"></script>
+<script src="vendor/cubejs-solve.js?v=12"></script>
+<script src="app3.js?v=12"></script>
+</body>
+</html>

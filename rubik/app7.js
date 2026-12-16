@@ -450,7 +450,7 @@
   }
   function runSolver(state, cb) {
     if (!worker && window.Worker && location.protocol !== 'file:') {
-      try { worker = new Worker('solver7.js?v=11'); } catch (e) { worker = false; }
+      try { worker = new Worker('solver7.js?v=12'); } catch (e) { worker = false; }
     }
     if (!worker) { setTimeout(function () { cb(solveInline(state)); }, 60); return; }
     var id = ++reqId;

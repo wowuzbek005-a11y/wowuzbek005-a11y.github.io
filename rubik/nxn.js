@@ -731,7 +731,9 @@
   Cube.prototype.solveFast = function (state, opts) {
     var self = this, N = this.N, c = this.c;
     var scheme = this.schemeOf(state), solvedT = this.solved(scheme);
-    var libs = this.libs(), stages = [];
+    var stages = [];
+    if (N === 3) return this.finish3(state, scheme, stages, opts);
+    var libs = this.libs();
     // 1) markazlar (erkin ketma-ketliklar), qolganini sof kommutatorlar bilan
     var r = this.beamFree(state, solvedT, this.freeCenterLib(), 12, 6, 0.45);
     state = r.state;
@@ -780,6 +782,11 @@
       var rr = self.solveOrbit(state, pt, cm, cm.tbl); state = rr.state; wblocks = wblocks.concat(rr.blocks);
     });
     stages.push({ id: 'pairing', blocks: wblocks });
+    return this.finish3(state, scheme, stages, opts);
+  };
+  // 3x3 bosqich (Kociemba): faqat burchak, o'rta qirra va markaz o'rtalari bo'yicha
+  Cube.prototype.finish3 = function (state, scheme, stages, opts) {
+    var self = this, N = this.N, solvedT = this.solved(scheme);
     // 3) 3x3 kabi
     var faceOf = {}; FACES.forEach(function (f) { faceOf[scheme[f]] = f; });
     var fl = '';
