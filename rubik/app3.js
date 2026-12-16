@@ -1,7 +1,7 @@
 /* 3x3 bo'limi: 2 ta rasmdan (har birida 3 tomon) ranglar, eng qisqa yechim (Kociemba) va o'rgatish */
 (function () {
   'use strict';
-  var N = 3;
+  var N = window.CUBE_N || 3;
   var cube = NxN.Cube.forSize(N);
   var D = window.CubeDetect;
   var PAL = NxNRender.PALETTE;
@@ -298,16 +298,17 @@
   var SCHEME = { U: 'W', F: 'G', R: 'R', D: 'Y', B: 'B', L: 'O' };
 
   // ---------- Yechim va pleyer ----------
-  var STAGES = {
+  var STAGES = N > 3 ? UI.bigStages(N) : {
     three: { title: 'Eng qisqa yechim', text: 'Kompyuter Kociemba ikki fazali algoritmi bilan eng qisqa yo‘lga yaqin yechimni topdi (odatda 18–22 harakat). Har bir harakatni navbat bilan bajaring — kubik yig‘iladi.' }
   };
   var player = null, demo = null, plan = null, pos = 0, playing = false;
 
   function fmtMoves(arr) { return arr.map(function (m) { return cube.fmt(m); }).join(' '); }
   function moveText(m) {
-    var t = cube.fmt(m), mm = /^(\d*)([URFDLB])(w?)(.*)$/.exec(t);
+    var t = cube.fmt(m), mm = /^(\d*)(?:-(\d+))?([URFDLB])(w?)(.*)$/.exec(t);
+    mm = [mm[0], mm[1], mm[3], mm[4], mm[5], mm[2]];
     var face = { U: 'Tepa', R: 'O‘ng', F: 'Old', D: 'Past', L: 'Chap', B: 'Orqa' }[mm[2]];
-    var layer = mm[3] ? ((mm[1] || 2) + ' ta qatlamni birga') : (mm[1] ? face.toLowerCase() + ' tomondan ' + mm[1] + '-qatlamni' : face.toLowerCase() + ' tomonni');
+    var layer = mm[3] ? ((mm[1] || 2) + ' ta qatlamni birga') : mm[5] ? face.toLowerCase() + ' tomondan ' + mm[1] + '- va ' + mm[5] + '-qatlamlarni birga' : (mm[1] ? face.toLowerCase() + ' tomondan ' + mm[1] + '-qatlamni' : face.toLowerCase() + ' tomonni');
     var how = mm[4] === '2' ? 'ikki marta (180°)' : mm[4] === "'" ? 'soat strelkasiga qarshi' : 'soat strelkasi bo‘yicha';
     if (mm[3]) layer = face.toLowerCase() + ' tomondan ' + layer;
     return '<b>' + t + '</b> — ' + layer.charAt(0).toUpperCase() + layer.slice(1) + ' ' + how + ' buring <span class="muted">(' + face.toLowerCase() + ' tomonga qarab turib)</span>';
@@ -324,6 +325,7 @@
     return { state: state };
   }
   function buildPlan(state, r) {
+    if (r.error) return { error: r.error };
     if (!r.solved) return { error: 'Yechim topilmadi — ranglarni tekshiring.' };
     var items = [], blocks = [], stages = [];
     r.stages.forEach(function (st) {
@@ -417,33 +419,39 @@
     playing = !playing; updatePlayer();
     (function loop() {
       if (!playing) return;
-      next(function (ok) { if (!ok) { playing = false; updatePlayer(); return; } setTimeout(loop, 500 / player.speed); });
+      next(function (ok) { if (!ok) { playing = false; updatePlayer(); return; } setTimeout(loop, 500); });
     })();
   }
   var worker = null, reqId = 0, kReady = false;
   function solveInline(state) {
     if (!kReady) { window.Cube.initSolver(); kReady = true; }
-    return cube.solveFast(state, { solve3: function (f) { return window.Cube.fromString(f).solve(); } });
+    try {
+      return cube.solveFast(state, {
+        solve3: function (f) { return window.Cube.fromString(f).solve(); },
+        info3: function (f) { var k = window.Cube.fromString(f); return { eo: k.eo, ep: k.ep, cp: k.cp }; }
+      });
+    } catch (e) { return { error: String(e && e.message || e) }; }
   }
   function runSolver(state, cb) {
     if (!worker && window.Worker && location.protocol !== 'file:') {
-      try { worker = new Worker('solver7.js?v=14'); } catch (e) { worker = false; }
+      try { worker = new Worker('solver7.js?v=15'); } catch (e) { worker = false; }
     }
     if (!worker) { setTimeout(function () { cb(solveInline(state)); }, 60); return; }
     var id = ++reqId;
     worker.onmessage = function (e) {
       if (e.data.id !== id) return;
-      if (e.data.error) { worker = false; cb(solveInline(state)); return; }
+      if (e.data.error) { cb({ error: e.data.error }); return; }
       cb(e.data.result);
     };
     worker.onerror = function () { worker = false; cb(solveInline(state)); };
     worker.postMessage({ id: id, state: state, n: N });
   }
+  function solveMsg() { return N > 3 ? '⏳ Yechim hisoblanmoqda… (' + (N >= 5 ? '5–20 soniya' : 'bir necha soniya') + ')' : '⏳ Eng qisqa yo‘l qidirilmoqda…'; }
   function solve() {
     var err = $('#error'), btn = $('#btn-solve'); err.textContent = '';
     var ps = prepState();
     if (ps.error) { err.innerHTML = '⚠️ ' + ps.error; return; }
-    btn.disabled = true; err.innerHTML = '<span class="muted">⏳ Eng qisqa yo‘l qidirilmoqda…</span>';
+    btn.disabled = true; err.innerHTML = '<span class="muted">' + solveMsg() + '</span>';
     runSolver(ps.state, function (r) {
       btn.disabled = false; err.textContent = '';
       var p = buildPlan(ps.state, r);
@@ -455,14 +463,14 @@
     plan = p; pos = 0; playing = false;
     $('#result').hidden = false; if (window.UI) UI.show('result');
     player.resize(); player.setState(plan.start); renderPlan();
-    $('#hold').innerHTML = 'Kubikni <b>1-rasmdagidek</b> ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan chap tomonda <b>' +
-      NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>. Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
+    $('#hold').innerHTML = (N % 2 ? 'Kubikni <b>1-rasmdagidek</b> ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan chap tomonda <b>' +
+      NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>.' : 'Kubikni <b>1-rasmga olgandagidek</b> ushlang (o‘sha tomoni tepada, o‘sha burchagi sizga qarab).') + ' Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
       plan.items.length + ' ta harakat.';
     
   }
 
   // ---------- Formulalar ----------
-  var LEARN = [
+  var LEARN = N > 3 ? UI.bigLearn(N) : [
     ['Belgilar (yozuv)', [
       { name: 'R — o‘ng tomon', alg: 'R', desc: 'O‘ng tomonga qarab turib soat strelkasi bo‘yicha 90°. R\' — teskari, R2 — ikki marta.' },
       { name: 'U — tepa tomon', alg: 'U', desc: 'Tepadan qarab soat strelkasi bo‘yicha.' },

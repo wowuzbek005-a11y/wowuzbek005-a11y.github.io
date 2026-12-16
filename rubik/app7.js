@@ -1,7 +1,7 @@
 /* 7x7 bo'limi: har bir tomonni alohida rasmga olish, yechim va bosqichma-bosqich o'rgatish */
 (function () {
   'use strict';
-  var N = 7;
+  var N = window.CUBE_N || 7;
   var cube = NxN.Cube.forSize(N);
   var D = window.CubeDetect;
   var PAL = NxNRender.PALETTE;
@@ -28,6 +28,21 @@
     { f: 'D', c: 'Y', name: 'Sariq markazli tomon', up: 'rasm tepasida — yashil markazli tomon',
       tip: '<b>Sariq</b> markazni o‘zingizga qarating, <b>yashil</b> markazli tomon rasmning <b>tepasida</b> bo‘lsin.' }
   ];
+  // Juft kubikda qo'zg'almas markaz yo'q: tomonlar joyi bilan ataladi (old, o'ng, ...)
+  if (N % 2 === 0) SIDES = [
+    { f: 'F', c: null, name: 'Old tomon', up: 'rasm tepasida — tepa tomon',
+      tip: 'Kubikni istalgan tomoni bilan ushlang — bu <b>old</b> tomon. Shu holatni eslab qoling: tepa tomon tepada tursin.' },
+    { f: 'R', c: null, name: 'O‘ng tomon', up: 'rasm tepasida — tepa tomon',
+      tip: 'Kubikni chapga 90° buring (tepa tomoni tepada qoladi): endi <b>o‘ng</b> tomon sizga qarab tursin.' },
+    { f: 'B', c: null, name: 'Orqa tomon', up: 'rasm tepasida — tepa tomon',
+      tip: 'Yana chapga 90° buring: <b>orqa</b> tomon sizga qarab tursin.' },
+    { f: 'L', c: null, name: 'Chap tomon', up: 'rasm tepasida — tepa tomon',
+      tip: 'Yana chapga 90° buring: <b>chap</b> tomon sizga qarab tursin.' },
+    { f: 'U', c: null, name: 'Tepa tomon', up: 'rasm pastida — old tomon',
+      tip: 'Kubikni yana chapga 90° burib, old tomonni qaytaring, so‘ng <b>tepa</b> tomonni o‘zingizga qarating: <b>old</b> tomon rasmning <b>pastida</b> bo‘lsin.' },
+    { f: 'D', c: null, name: 'Past tomon', up: 'rasm tepasida — old tomon',
+      tip: '<b>Past</b> tomonni o‘zingizga qarating: <b>old</b> tomon rasmning <b>tepasida</b> bo‘lsin.' }
+  ];
   var FACE_IDX = {}; // f -> [stiker indekslari, qator bo'yicha]
   SIDES.forEach(function (s) {
     FACE_IDX[s.f] = [];
@@ -46,7 +61,7 @@
     SIDES.forEach(function (s, i) {
       var d = document.createElement('div');
       d.className = 'view face-card'; d.id = 'face' + i;
-      d.innerHTML = '<div class="view-head"><h3><span class="dot" style="background:' + PAL[s.c] + '"></span>' + (i + 1) + '. ' + s.name + '</h3><span class="count">0 / ' + PER + '</span></div>' +
+      d.innerHTML = '<div class="view-head"><h3><span class="dot" style="background:' + (s.c ? PAL[s.c] : '#8a90a0') + '"></span>' + (i + 1) + '. ' + s.name + '</h3><span class="count">0 / ' + PER + '</span></div>' +
         '<p class="small face-tip">' + s.tip + '</p>' +
         '<div class="src-btns"><button class="btn primary cam-btn">📷 Kamera</button><label class="upload btn">🖼 Rasm<input type="file" accept="image/*"></label>' +
         '<button class="btn rot-btn" title="Rasm yon tomonga burilib qolgan bo‘lsa">⟳ Burish</button></div>' +
@@ -77,7 +92,7 @@
     $('#face' + i + ' .count').textContent = f.colors.filter(Boolean).length + ' / ' + PER;
     $('#face' + i).classList.toggle('filled', f.colors.every(Boolean));
     var mc = f.colors[(PER - 1) / 2], cw = $('#face' + i + ' .center-warn');
-    cw.innerHTML = mc && mc !== SIDES[i].c ? '⚠️ Markaz <b>' + NAMES[mc] + '</b> ko‘rinyapti — bu kartochka <b>' + NAMES[SIDES[i].c] + '</b> markazli tomon uchun. Boshqa tomonni olgan bo‘lsangiz, qayta oling.' : '';
+    cw.innerHTML = SIDES[i].c && mc && mc !== SIDES[i].c ? '⚠️ Markaz <b>' + NAMES[mc] + '</b> ko‘rinyapti — bu kartochka <b>' + NAMES[SIDES[i].c] + '</b> markazli tomon uchun. Boshqa tomonni olgan bo‘lsangiz, qayta oling.' : '';
     if (f.photo) drawOverlay(i);
   }
   function rotateFace(i) {
@@ -106,8 +121,8 @@
   var DET_W = 640;
   var drag = null;
   var HANDLE_TIP = 'Shtrix to‘r tomon chetlariga to‘g‘ri tushmasa, 4 ta ko‘k burchak nuqtasini surib to‘g‘rilang — ranglar o‘zi qayta aniqlanadi.';
-  // 7x7 kubikda chetki bo'laklar ichki 5x5 dan ~1.6 marta keng
-  var EDGE_W = 1.6, CUTS = (function () {
+  // 7x7 kubikda (ko'p uchraydigan modelda) chetki bo'laklar ichki 5x5 dan ~1.6 marta keng
+  var EDGE_W = N === 7 ? 1.6 : 1, CUTS = (function () {
     var w = [], tot = 0, acc = 0, out = [0];
     for (var i = 0; i < N; i++) { w.push(i === 0 || i === N - 1 ? EDGE_W : 1); tot += w[i]; }
     w.forEach(function (x) { acc += x; out.push(acc / tot); });
@@ -315,12 +330,7 @@
   var SCHEME = { U: 'W', F: 'G', R: 'R', D: 'Y', B: 'B', L: 'O' };
 
   // ---------- Yechim va pleyer ----------
-  var STAGES = {
-    centers: { title: '1-bosqich: Markazlar', text: 'Har bir tomonning o‘rtasidagi 5×5 markazni bir rangga keltiramiz. Bu bosqichda qirra va burchaklar aralashib ketsa ham mayli — ular keyingi bosqichlarda yig‘iladi. Shuning uchun qisqa formulalar ishlatiladi: bitta qatlamni burish, <b>X Y X’</b> (qatlamni olib chiqib, burib, qaytarish) yoki <b>X Y X’ Y’</b>.' },
-    parity: { title: 'Paritet', text: 'Ba’zan bitta qirrada ikki bo‘lak teskari joylashib qoladi va uni oddiy formulalar bilan tuzatib bo‘lmaydi. Buning uchun maxsus paritet formulasi (15 harakat) bajariladi — u markazlarni buzmaydi.' },
-    pairing: { title: '2-bosqich: Qirralarni juftlash', text: 'Har bir qirradagi 5 ta bo‘lakni o‘rtadagi bo‘lak rangiga moslab bir qatorga yig‘amiz — 12 ta «katta qirra» hosil bo‘ladi. Asosiy usul: <b>ichki qatlamni burish → tashqi tomonlar bilan bo‘lakni almashtirish → ichki qatlamni qaytarish</b> (markazlar joyiga qaytadi).' },
-    three: { title: '3-bosqich: 3×3 kabi yig‘ish', text: 'Endi 7×7 xuddi katta 3×3 kubik: faqat tashqi tomonlarni burib yig‘amiz. Bu qism eng qisqa yo‘l bilan (Kociemba algoritmi, ~20 harakat) hisoblangan.' }
-  };
+  var STAGES = UI.bigStages(N);
   var player = null, demo = null, plan = null, pos = 0, playing = false;
 
   function fmtMoves(arr) { return arr.map(function (m) { return cube.fmt(m); }).join(' '); }
@@ -331,7 +341,7 @@
     var layer = mm[3] ? ((mm[1] || 2) + ' ta qatlamni birga') : mm[5] ? face.toLowerCase() + ' tomondan ' + mm[1] + '- va ' + mm[5] + '-qatlamlarni birga' : (mm[1] ? face.toLowerCase() + ' tomondan ' + mm[1] + '-qatlamni' : face.toLowerCase() + ' tomonni');
     var how = mm[4] === '2' ? 'ikki marta (180°)' : mm[4] === "'" ? 'soat strelkasiga qarshi' : 'soat strelkasi bo‘yicha';
     if (mm[3]) layer = face.toLowerCase() + ' tomondan ' + layer;
-    var col = plan ? NAMES[plan.scheme[mm[2]]] + ' markazli ' : '';
+    var col = plan && N % 2 ? NAMES[plan.scheme[mm[2]]] + ' markazli ' : '';
     return '<b>' + t + '</b> — ' + layer.charAt(0).toUpperCase() + layer.slice(1) + ' ' + how + ' buring <span class="muted">(' + col + face.toLowerCase() + ' tomonga qarab turib)</span>';
   }
 
@@ -346,6 +356,7 @@
     return { state: state, rotated: rotated };
   }
   function buildPlan(state, rotated, r) {
+    if (r.error) return { error: r.error };
     if (!r.solved) return { error: 'Yechim topilmadi — ranglarni tekshiring.' };
     var items = [], blocks = [], stages = [];
     r.stages.forEach(function (st) {
@@ -440,34 +451,39 @@
     playing = !playing; updatePlayer();
     (function loop() {
       if (!playing) return;
-      next(function (ok) { if (!ok) { playing = false; updatePlayer(); return; } setTimeout(loop, 500 / player.speed); });
+      next(function (ok) { if (!ok) { playing = false; updatePlayer(); return; } setTimeout(loop, 500); });
     })();
   }
   var worker = null, reqId = 0;
   function solveInline(state) {
     if (!cube._k) { window.Cube.initSolver(); cube._k = 1; }
-    return cube.solveFast(state, { solve3: function (f) { return window.Cube.fromString(f).solve(); } });
+    try {
+      return cube.solveFast(state, {
+        solve3: function (f) { return window.Cube.fromString(f).solve(); },
+        info3: function (f) { var k = window.Cube.fromString(f); return { eo: k.eo, ep: k.ep, cp: k.cp }; }
+      });
+    } catch (e) { return { error: String(e && e.message || e) }; }
   }
   function runSolver(state, cb) {
     if (!worker && window.Worker && location.protocol !== 'file:') {
-      try { worker = new Worker('solver7.js?v=14'); } catch (e) { worker = false; }
+      try { worker = new Worker('solver7.js?v=15'); } catch (e) { worker = false; }
     }
     if (!worker) { setTimeout(function () { cb(solveInline(state)); }, 60); return; }
     var id = ++reqId;
     worker.onmessage = function (e) {
       if (e.data.id !== id) return;
-      if (e.data.error) { worker = false; cb(solveInline(state)); return; }
+      if (e.data.error) { cb({ error: e.data.error }); return; }
       cb(e.data.result);
     };
     worker.onerror = function () { worker = false; cb(solveInline(state)); };
-    worker.postMessage({ id: id, state: state });
+    worker.postMessage({ id: id, state: state, n: N });
   }
   function solve() {
     var err = $('#error'), btn = $('#btn-solve');
     err.textContent = '';
     var ps = prepState();
     if (ps.error) { err.innerHTML = '⚠️ ' + ps.error; return; }
-    btn.disabled = true; err.innerHTML = '<span class="muted">⏳ Eng qisqa yo‘l qidirilmoqda… (bir necha soniya, birinchi marta biroz uzoqroq)</span>';
+    btn.disabled = true; err.innerHTML = '<span class="muted">⏳ Yechim hisoblanmoqda… (' + (N >= 8 ? '10–60 soniya' : '5–20 soniya') + ', birinchi marta biroz uzoqroq)</span>';
     runSolver(ps.state, function (r) {
       btn.disabled = false; err.textContent = '';
       solveNow(buildPlan(ps.state, ps.rotated, r));
@@ -479,15 +495,15 @@
     plan = p; pos = 0; playing = false;
     $('#result').hidden = false; if (window.UI) UI.show('result');
     player.resize(); player.setState(plan.start); renderPlan();
-    $('#hold').innerHTML = 'Kubikni shunday ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
-      NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>. Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
+    $('#hold').innerHTML = (N % 2 ? 'Kubikni shunday ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
+      NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>.' : 'Kubikni <b>1-rasmga olgandagidek</b> ushlang: old tomon sizga qarab, tepa tomon tepada.') + ' Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
       plan.items.length + ' ta harakat.' +
       (plan.rotated.length ? '<br><span class="muted">Eslatma: ' + plan.rotated.join(', ') + ' rasmi yon tomonga burilgan ekan — avtomatik to‘g‘rilandi.</span>' : '');
     
   }
 
   // ---------- Formulalar ----------
-  var LEARN = [
+  var LEARN = N !== 7 ? UI.bigLearn(N) : [
     ['Belgilar (yozuv)', [
       { name: 'R — o‘ng tomon', alg: 'R', desc: 'Faqat eng chetki qatlam. R\' — teskari, R2 — ikki marta.' },
       { name: '2R — o‘ngdan 2-qatlam', alg: '2R', desc: 'Faqat bitta ichki qatlam buriladi. 3R — 3-qatlam, 4R — o‘rta qatlam.' },

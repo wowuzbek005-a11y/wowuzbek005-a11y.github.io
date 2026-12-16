@@ -545,7 +545,7 @@
       if (!playing) return;
       next(function (ok) {
         if (!ok) { playing = false; updatePlayer(); return; }
-        setTimeout(loop, 500 / player.speed);
+        setTimeout(loop, 500);
       });
     })();
   }
