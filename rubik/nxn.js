@@ -234,7 +234,7 @@
     state.forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
     var cols = Object.keys(counts);
     if (cols.length !== 6 || cols.some(function (x) { return counts[x] !== N * N; }))
-      return 'Har bir rangdan aynan ' + (N * N) + ' ta bo‘lishi kerak. Hozir: ' + cols.map(function (x) { return x + '=' + counts[x]; }).join(', ');
+      return 'Har bir rangdan aynan ' + (N * N) + ' ta bo‘lishi kerak. Hozir: <span class="notranslate">' + cols.map(function (x) { return x + '=' + counts[x]; }).join(', ') + '</span>';
     var sc = this.schemeOf(state), seen = {};
     if (!sc) return 'Burchak ranglari noto‘g‘ri — ranglarni tekshiring.';
     FACES.forEach(function (f) { seen[sc[f]] = true; });
@@ -251,7 +251,7 @@
       need[k1] = (need[k1] || 0) + 1; have[k2] = (have[k2] || 0) + 1;
     });
     void self;
-    for (var k in have) if (have[k] !== need[k]) return 'Bunday bo‘lak bo‘lishi mumkin emas: ' + k + '. Ranglarni tekshiring.';
+    for (var k in have) if (have[k] !== need[k]) return 'Bunday bo‘lak bo‘lishi mumkin emas: <span class="notranslate">' + k + '</span>. Ranglarni tekshiring.';
     return null;
   };
 

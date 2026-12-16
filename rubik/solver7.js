@@ -1,5 +1,5 @@
 /* NxN (3x3 … 10x10) yechuvchi fon rejimida (Web Worker): sahifa qotib qolmasligi uchun */
-importScripts('nxn.js?v=15', 'vendor/cubejs-cube.js?v=15', 'vendor/cubejs-solve.js?v=15');
+importScripts('nxn.js?v=16', 'vendor/cubejs-cube.js?v=16', 'vendor/cubejs-solve.js?v=16');
 var cubes = {}, ready = false;
 self.onmessage = function (e) {
   try {

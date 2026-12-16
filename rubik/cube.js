@@ -199,7 +199,7 @@
     if (colors.some(function (c) { return !c; })) return { ok: false, error: 'Hamma stikerlar bo‘yalmagan.' };
     if (cols.length !== 6 || cols.some(function (c) { return counts[c] !== 4; })) {
       return { ok: false, error: 'Har bir rangdan aynan 4 ta bo‘lishi kerak. Hozir: ' +
-        cols.map(function (c) { return c + '=' + counts[c]; }).join(', ') };
+        '<span class="notranslate">' + cols.map(function (c) { return c + '=' + counts[c]; }).join(', ') + '</span>' };
     }
     var triples = SLOT_FACELETS.map(function (fs) { return fs.map(function (i) { return colors[i]; }); });
     // qarama-qarshi ranglar: birorta burchakda birga uchramaydigan
@@ -208,7 +208,7 @@
     for (var i = 0; i < 8; i++) {
       var t = triples[i];
       if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2])
-        return { ok: false, error: 'Bitta burchakda bir xil rang ikki marta bor (' + SLOT_NAMES[i] + ').' };
+        return { ok: false, error: 'Bitta burchakda bir xil rang ikki marta bor (<span>' + SLOT_NAMES[i] + '</span>).' };
       for (var a = 0; a < 3; a++) for (var b = 0; b < 3; b++) together[t[a]][t[b]] = true;
     }
     var opp = {};

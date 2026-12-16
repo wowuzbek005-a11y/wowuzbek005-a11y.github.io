@@ -251,7 +251,7 @@
   function openCamera(i) {
     cam.i = i;
     var s = SIDES[i];
-    $('#cam-tip').innerHTML = '<b>' + (i + 1) + '. ' + s.name + '</b> (' + s.up + '). ' + s.tip + ' Tomonni shtrix to‘r ichiga to‘liq joylang.';
+    $('#cam-tip').innerHTML = '<b>' + (i + 1) + '. <span>' + s.name + '</span></b> (<span>' + s.up + '</span>). <span>' + s.tip + '</span> <span>Tomonni shtrix to‘r ichiga to‘liq joylang.</span>';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFallback(i); return; }
     var video = $('#cam-video');
     (window.UI ? UI.getCamera : navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices))({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false })
@@ -335,14 +335,8 @@
 
   function fmtMoves(arr) { return arr.map(function (m) { return cube.fmt(m); }).join(' '); }
   function moveText(m) {
-    var t = cube.fmt(m), mm = /^(\d*)(?:-(\d+))?([URFDLB])(w?)(.*)$/.exec(t);
-    mm = [mm[0], mm[1], mm[3], mm[4], mm[5], mm[2]];
-    var face = { U: 'Tepa', R: 'O‘ng', F: 'Old', D: 'Past', L: 'Chap', B: 'Orqa' }[mm[2]];
-    var layer = mm[3] ? ((mm[1] || 2) + ' ta qatlamni birga') : mm[5] ? face.toLowerCase() + ' tomondan ' + mm[1] + '- va ' + mm[5] + '-qatlamlarni birga' : (mm[1] ? face.toLowerCase() + ' tomondan ' + mm[1] + '-qatlamni' : face.toLowerCase() + ' tomonni');
-    var how = mm[4] === '2' ? 'ikki marta (180°)' : mm[4] === "'" ? 'soat strelkasiga qarshi' : 'soat strelkasi bo‘yicha';
-    if (mm[3]) layer = face.toLowerCase() + ' tomondan ' + layer;
-    var col = plan && N % 2 ? NAMES[plan.scheme[mm[2]]] + ' markazli ' : '';
-    return '<b>' + t + '</b> — ' + layer.charAt(0).toUpperCase() + layer.slice(1) + ' ' + how + ' buring <span class="muted">(' + col + face.toLowerCase() + ' tomonga qarab turib)</span>';
+    var f = /([URFDLB])/.exec(cube.fmt(m))[1];
+    return UI.moveText(cube.fmt(m), plan && N % 2 ? NAMES[plan.scheme[f]] : '');
   }
 
   function prepState() {
@@ -417,7 +411,7 @@
         html += '<button class="chip part-' + it.part + (i < pos ? ' done' : '') + (i === pos ? ' cur' : '') + '" data-i="' + i + '">' + cube.fmt(it.move) + '</button>';
       }
       html += '</div>';
-      if (b.comm) html += '<div class="legend small">' + (b.setup.length ? '<span class="lg s">sozlash</span>' : '') + '<span class="lg c">formula ' + b.alg + '</span>' + (b.setup.length ? '<span class="lg u">qaytarish</span>' : '') + '</div>';
+      if (b.comm) html += '<div class="legend small">' + (b.setup.length ? '<span class="lg s">sozlash</span>' : '') + '<span class="lg c">formula <span class="notranslate">' + b.alg + '</span></span>' + (b.setup.length ? '<span class="lg u">qaytarish</span>' : '') + '</div>';
       blk.innerHTML = html;
       $$('.chip', blk).forEach(function (c) { c.addEventListener('click', function () { jump(+c.dataset.i); }); });
       $('#now').innerHTML = '<span class="step-n">' + (pos + 1) + '-harakat:</span> ' + moveText(cur.move);
@@ -466,7 +460,7 @@
   }
   function runSolver(state, cb) {
     if (!worker && window.Worker && location.protocol !== 'file:') {
-      try { worker = new Worker('solver7.js?v=15'); } catch (e) { worker = false; }
+      try { worker = new Worker('solver7.js?v=16'); } catch (e) { worker = false; }
     }
     if (!worker) { setTimeout(function () { cb(solveInline(state)); }, 60); return; }
     var id = ++reqId;
@@ -495,10 +489,10 @@
     plan = p; pos = 0; playing = false;
     $('#result').hidden = false; if (window.UI) UI.show('result');
     player.resize(); player.setState(plan.start); renderPlan();
-    $('#hold').innerHTML = (N % 2 ? 'Kubikni shunday ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
-      NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>.' : 'Kubikni <b>1-rasmga olgandagidek</b> ushlang: old tomon sizga qarab, tepa tomon tepada.') + ' Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
-      plan.items.length + ' ta harakat.' +
-      (plan.rotated.length ? '<br><span class="muted">Eslatma: ' + plan.rotated.join(', ') + ' rasmi yon tomonga burilgan ekan — avtomatik to‘g‘rilandi.</span>' : '');
+    $('#hold').innerHTML = '<span>' + (N % 2 ? 'Kubikni shunday ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
+      NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>.' : 'Kubikni <b>1-rasmga olgandagidek</b> ushlang: old tomon sizga qarab, tepa tomon tepada.') + '</span> <span>Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
+      plan.items.length + ' ta harakat.</span>' +
+      (plan.rotated.length ? '<br><span class="muted">Eslatma: <span>' + plan.rotated.join(', ') + '</span> rasmi yon tomonga burilgan ekan — avtomatik to‘g‘rilandi.</span>' : '');
     
   }
 
