@@ -240,7 +240,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFallback(i); return; }
     var video = $('#cam-video');
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false })
-      .then(function (stream) { cam.stream = stream; video.srcObject = stream; return video.play(); })
+      .then(function (stream) { cam.stream = stream; if (window.UI) UI.torch(stream); video.srcObject = stream; return video.play(); })
       .then(function () { $('#cam').hidden = false; document.body.classList.add('no-scroll'); cam.quad = null; cam.live = null; cam.raf = requestAnimationFrame(camFrame); })
       .catch(function () { closeCamera(); camFallback(i); });
   }
@@ -450,7 +450,7 @@
   }
   function runSolver(state, cb) {
     if (!worker && window.Worker && location.protocol !== 'file:') {
-      try { worker = new Worker('solver7.js?v=12'); } catch (e) { worker = false; }
+      try { worker = new Worker('solver7.js?v=13'); } catch (e) { worker = false; }
     }
     if (!worker) { setTimeout(function () { cb(solveInline(state)); }, 60); return; }
     var id = ++reqId;
@@ -477,13 +477,13 @@
     var err = $('#error');
     if (p.error) { err.innerHTML = '⚠️ ' + p.error; return; }
     plan = p; pos = 0; playing = false;
-    $('#result').hidden = false;
+    $('#result').hidden = false; if (window.UI) UI.show('result');
     player.resize(); player.setState(plan.start); renderPlan();
     $('#hold').innerHTML = 'Kubikni shunday ushlang: tepada <b>' + NAMES[plan.scheme.U] + '</b> markaz, sizga qaragan tomonda <b>' +
       NAMES[plan.scheme.F] + '</b>, o‘ngda <b>' + NAMES[plan.scheme.R] + '</b>. Butun yechim davomida kubikni aylantirmang — faqat qatlamlarni buring. Jami ' +
       plan.items.length + ' ta harakat.' +
       (plan.rotated.length ? '<br><span class="muted">Eslatma: ' + plan.rotated.join(', ') + ' rasmi yon tomonga burilgan ekan — avtomatik to‘g‘rilandi.</span>' : '');
-    $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
   }
 
   // ---------- Formulalar ----------
