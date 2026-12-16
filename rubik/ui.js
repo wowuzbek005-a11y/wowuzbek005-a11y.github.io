@@ -22,24 +22,94 @@
     if (window.scrollY > top) window.scrollTo(0, top);
   }
 
-  // Kamera chirog'i (faqat brauzer ruxsat bergan telefonlarda ishlaydi)
-  var torchTrack = null, torchOn = false;
+  // ---------- Kamera: asosiy (1x) orqa kamerani tanlash, almashtirish, chiroq ----------
+  var BAD = /ultra|wide|tele|dual|triple|depth|macro|infra|0[.,]5/i;
+  var camStream = null, backCams = [], lastCard = null;
+  function gum(c) { return navigator.mediaDevices.getUserMedia(c); }
+  function sizeOf(c) { var v = c && c.video || {}; return { width: v.width, height: v.height }; }
+  function useStream(st) { camStream = st; torch(st); return st; }
+  function listBack() {
+    return navigator.mediaDevices.enumerateDevices().then(function (ds) {
+      var v = ds.filter(function (d) { return d.kind === 'videoinput'; });
+      var back = v.filter(function (d) { return /back|rear|environment|orqa|задн/i.test(d.label); });
+      backCams = back.length ? back : v;
+      return backCams;
+    }).catch(function () { return []; });
+  }
+  function score(d) {
+    var l = d.label || '', sc = 0;
+    if (BAD.test(l)) sc -= 10;
+    if (/camera2? 0\b|, 0,|\b0, facing back/i.test(l)) sc += 5;
+    if (/^back camera$/i.test(l.trim())) sc += 5;
+    return sc;
+  }
+  function getCamera(constraints) {
+    var saved = null;
+    try { saved = localStorage.getItem('rubikCam'); } catch (e) {}
+    var size = sizeOf(constraints);
+    function byId(id) { return gum({ video: { deviceId: { exact: id }, width: size.width, height: size.height }, audio: false }); }
+    var first = saved ? byId(saved).catch(function () { return gum(constraints); }) : gum(constraints);
+    return first.then(function (stream) {
+      var track = stream.getVideoTracks()[0];
+      var caps = track.getCapabilities ? track.getCapabilities() : {};
+      // Logik kamera (0.5x–10x): kattalashtirishni 1x ga qo'yish
+      if (caps.zoom && caps.zoom.min < 1 && caps.zoom.max >= 1) {
+        return track.applyConstraints({ advanced: [{ zoom: 1 }] }).catch(function () {}).then(function () { return useStream(stream); });
+      }
+      if (saved) return useStream(stream);
+      return listBack().then(function (list) {
+        if (list.length < 2) return useStream(stream);
+        var curId = track.getSettings ? track.getSettings().deviceId : null;
+        var cur = list.filter(function (d) { return d.deviceId === curId; })[0];
+        var best = list.slice().sort(function (a, b) { return score(b) - score(a); })[0];
+        if (!best || best.deviceId === curId || (cur && score(cur) >= score(best))) return useStream(stream);
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        return byId(best.deviceId).then(useStream).catch(function () { return gum(constraints).then(useStream); });
+      });
+    });
+  }
+  function switchCamera() {
+    var video = $('#cam-video');
+    listBack().then(function (list) {
+      if (list.length < 2) { $('#cam-tip').innerHTML = 'Bu telefonda boshqa orqa kamera topilmadi.'; return; }
+      var curId = camStream ? camStream.getVideoTracks()[0].getSettings().deviceId : null;
+      var i = list.findIndex(function (d) { return d.deviceId === curId; });
+      var nx = list[(i + 1) % list.length];
+      if (camStream) camStream.getTracks().forEach(function (t) { t.stop(); });
+      gum({ video: { deviceId: { exact: nx.deviceId }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false }).then(function (st) {
+        useStream(st);
+        try { localStorage.setItem('rubikCam', nx.deviceId); } catch (e) {}
+        video.srcObject = st; video.play();
+        $('#cam-tip').innerHTML = '🔄 Kamera: ' + ((list.indexOf(nx) + 1) + ' / ' + list.length) + (nx.label ? ' (' + nx.label + ')' : '') + '. Kubik aniq va katta ko‘rinadigan kamerani tanlang.';
+      });
+    });
+  }
+  function stopCam() { setTimeout(function () { if (camStream) camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }, 0); }
+
+  // Chiroq: brauzer ruxsat bersa — to'g'ridan-to'g'ri; bo'lmasa (iPhone) — telefonning o'z kamerasi (u yerda chiroq bor)
+  var torchTrack = null, torchOn = false, torchOk = false;
   function torch(stream) {
     var btn = $('#cam-torch'); if (!btn) return;
     torchTrack = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
-    torchOn = false; btn.classList.remove('on'); btn.textContent = '🔦 Chiroq';
+    var caps = torchTrack && torchTrack.getCapabilities ? torchTrack.getCapabilities() : {};
+    torchOk = !!caps.torch; torchOn = false; btn.classList.remove('on');
+    btn.textContent = torchOk ? '🔦 Chiroq' : '🔦 Chiroq bilan olish';
+  }
+  function nativeCamera() {
+    var card = lastCard, input = card && card.querySelector('input[type=file]');
+    if (!input) return;
+    $('#cam-close').click();
+    input.setAttribute('capture', 'environment');
+    input.click();
+    setTimeout(function () { input.removeAttribute('capture'); }, 1000);
   }
   function toggleTorch() {
-    var btn = $('#cam-torch'), tip = $('#cam-tip');
-    var caps = torchTrack && torchTrack.getCapabilities ? torchTrack.getCapabilities() : {};
-    function fail() {
-      tip.innerHTML = '⚠️ Bu telefon/brauzer saytga chiroqni yoqishga ruxsat bermaydi. Yorug‘ joyga o‘ting yoki xona chirog‘ini yoqing.';
-    }
-    if (!torchTrack || !caps.torch) { fail(); return; }
+    var btn = $('#cam-torch');
+    if (!torchOk) { nativeCamera(); return; }
     torchOn = !torchOn;
     torchTrack.applyConstraints({ advanced: [{ torch: torchOn }] }).then(function () {
-      btn.classList.toggle('on', torchOn); btn.textContent = torchOn ? '🔦 Chiroqni o‘chirish' : '🔦 Chiroq';
-    }).catch(function () { torchOn = false; fail(); });
+      btn.classList.toggle('on', torchOn); btn.textContent = torchOn ? '🔦 O‘chirish' : '🔦 Chiroq';
+    }).catch(function () { torchOk = false; torchOn = false; nativeCamera(); });
   }
 
   function init() {
@@ -85,10 +155,21 @@
       tb.id = 'cam-torch'; tb.className = 'btn'; tb.textContent = '🔦 Chiroq';
       tb.addEventListener('click', toggleTorch);
       ca.insertBefore(tb, $('#cam-close'));
+      var sw = document.createElement('button');
+      sw.id = 'cam-switch'; sw.className = 'btn'; sw.textContent = '🔄';
+      sw.title = 'Boshqa kamera';
+      sw.addEventListener('click', switchCamera);
+      ca.insertBefore(sw, $('#cam-close'));
+      $('#cam-close').addEventListener('click', stopCam);
+      $('#cam-shot').addEventListener('click', stopCam);
     }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.cam-btn');
+      if (b) lastCard = b.closest('.view, .face-card');
+    }, true);
     var h = (location.hash || '').slice(1);
     show(h === 'learn' ? 'learn' : 'input');
   }
-  window.UI = { show: show, torch: torch, current: function () { return current; } };
+  window.UI = { show: show, torch: torch, getCamera: getCamera, current: function () { return current; } };
   document.addEventListener('DOMContentLoaded', init);
 })();
