@@ -158,6 +158,7 @@ svg.grid7 .st:hover { filter: brightness(1.2); }
 .sizebar::-webkit-scrollbar { display: none; }
 .sizebar .segbtn { padding: 8px 10px; }
 .tabbar .segbtn { flex: 1; }
+.langsel { background: #12151d; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; font: inherit; font-size: 14px; max-width: 180px; }
 .tab-hidden { display: none !important; }
 .howto-box { background: #12151d; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; }
 .howto-box summary { cursor: pointer; color: var(--accent); }

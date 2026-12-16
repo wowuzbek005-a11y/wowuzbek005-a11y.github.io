@@ -84,7 +84,7 @@
         useStream(st);
         try { localStorage.setItem('rubikCam', nx.deviceId); } catch (e) {}
         video.srcObject = st; video.play();
-        $('#cam-tip').innerHTML = '🔄 Kamera: ' + ((list.indexOf(nx) + 1) + ' / ' + list.length) + (nx.label ? ' (' + nx.label + ')' : '') + '. Kubik aniq va katta ko‘rinadigan kamerani tanlang.';
+        $('#cam-tip').innerHTML = '🔄 Kamera: ' + ((list.indexOf(nx) + 1) + ' / ' + list.length) + (nx.label ? ' (<span class="notranslate">' + nx.label + '</span>)' : '') + '. Kubik aniq va katta ko‘rinadigan kamerani tanlang.';
       });
     });
   }
@@ -129,6 +129,13 @@
       return '<button class="segbtn" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div></div>';
     document.querySelector('.hero').after(bar);
+    if (window.I18N) {
+      var sel = document.createElement('select');
+      sel.className = 'langsel notranslate'; sel.setAttribute('aria-label', 'Language');
+      sel.innerHTML = I18N.langs.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === I18N.lang ? ' selected' : '') + '>🌐 ' + l[1] + '</option>'; }).join('');
+      sel.addEventListener('change', function () { I18N.setLang(sel.value); });
+      bar.querySelector('.wrap').appendChild(sel);
+    }
     var sb = bar.querySelector('.sizebar'), on = sb.querySelector('.on');
     if (on && sb.scrollWidth > sb.clientWidth) sb.scrollLeft = on.offsetLeft - (sb.clientWidth - on.offsetWidth) / 2;
     bar.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tab); }); });
@@ -213,6 +220,18 @@
       ]]
     ];
   }
-  window.UI = { show: show, torch: torch, getCamera: getCamera, bigStages: bigStages, bigLearn: bigLearn, current: function () { return current; } };
+  // Harakat tavsifi (tarjima uchun qismlarga bo'lingan: har bir <span> alohida tarjima qilinadi)
+  function moveText(t, color) {
+    var mm = /^(\d*)(?:-(\d+))?([URFDLB])(w?)(.*)$/.exec(t);
+    var a = mm[1], b = mm[2], f = mm[3], w = mm[4], q = mm[5];
+    var face = { U: 'Tepa', R: 'O‘ng', F: 'Old', D: 'Past', L: 'Chap', B: 'Orqa' }[f];
+    var layer = w ? face + ' tomondan ' + (a || 2) + ' ta qatlamni birga'
+      : b ? face + ' tomondan ' + a + '- va ' + b + '-qatlamlarni birga'
+      : a ? face + ' tomondan ' + a + '-qatlamni' : face + ' tomonni';
+    var how = q === '2' ? 'ikki marta (180°)' : q === "'" ? 'soat strelkasiga qarshi' : 'soat strelkasi bo‘yicha';
+    var look = color ? '<span>' + color + '</span> markazli ' + face.toLowerCase() + ' tomonga qarab turib' : face + ' tomonga qarab turib';
+    return '<b>' + t + '</b> — <span>' + layer + '</span> <span>' + how + '</span> buring <span class="muted">(<span>' + look + '</span>)</span>';
+  }
+  window.UI = { show: show, moveText: moveText, torch: torch, getCamera: getCamera, bigStages: bigStages, bigLearn: bigLearn, current: function () { return current; } };
   document.addEventListener('DOMContentLoaded', init);
 })();

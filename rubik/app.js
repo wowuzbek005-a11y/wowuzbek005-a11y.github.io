@@ -393,7 +393,7 @@
       U: q === "'" ? 'tepadagi qatlam o‘ngga suriladi' : (q === '2' ? '' : 'tepadagi qatlam chapga suriladi'),
       F: q === "'" ? 'old qatlam chapga og‘adi' : (q === '2' ? '' : 'old qatlam o‘ngga og‘adi')
     }[f] || '';
-    return '<b>' + m + '</b> — ' + name + ' tomonni ' + how + (hint ? ' <span class="muted">(' + hint + ')</span>' : '');
+    return '<b>' + m + '</b> — <span>' + name + '</span> tomonni ' + how + (hint ? ' <span class="muted">(<span>' + hint + '</span>)</span>' : '');
   }
 
   function fmtAlg(alg) {
@@ -435,15 +435,15 @@
           title: '1-bosqich: Pastki qatlam',
           text: 'Pastki qatlamni yig‘amiz — pastki tomon <b>' + bottom + '</b> rangga aylanadi va ' +
             'yon tomonlardagi pastki stikerlar ham mos keladi. Bu qismda formula yo‘q: ' +
-            'burchaklarni birma-bir joyiga olib kelamiz. ' +
-            (s1.moves.length ? s1.moves.length + ' ta harakat.' : 'Pastki qatlam allaqachon tayyor!')
+            'burchaklarni birma-bir joyiga olib kelamiz. <span>' +
+            (s1.moves.length ? s1.moves.length + ' ta harakat.' : 'Pastki qatlam allaqachon tayyor!') + '</span>'
         }, s1.moves);
         var o = steps[1].oll;
         if (o) {
           addStage({
             title: '2-bosqich: Tepani bir rangga keltirish (OLL)',
-            text: 'Endi tepa tomonni to‘liq <b>' + NAMES[a.scheme.U] + '</b> qilamiz. Holat: <b>' + o.f.name + '</b>. ' +
-              o.f.desc + (o.pre ? ' Avval tepani <b>' + o.pre + '</b> bilan to‘g‘rilab olamiz.' : ''),
+            text: 'Endi tepa tomonni to‘liq <b>' + NAMES[a.scheme.U] + '</b> qilamiz. Holat: <b>' + o.f.name + '</b>. <span>' +
+              o.f.desc + '</span> <span>' + (o.pre ? 'Avval tepani <b>' + o.pre + '</b> bilan to‘g‘rilab olamiz.' : '') + '</span>',
             alg: o.f.alg, algName: o.f.name
           }, C.parseAlg(o.pre + ' ' + o.f.alg));
         } else {
@@ -454,8 +454,8 @@
           var mv = C.parseAlg(p.pre + ' ' + (p.f ? p.f.alg : '') + ' ' + p.post);
           addStage({
             title: '3-bosqich: Tepa burchaklarini joyiga qo‘yish (PLL)',
-            text: p.f ? ('Holat: <b>' + p.f.name + '</b>. ' + p.f.desc +
-              (p.pre ? ' Avval <b>' + p.pre + '</b>.' : '') + (p.post ? ' Oxirida tepani <b>' + p.post + '</b> bilan joyiga buring.' : ''))
+            text: p.f ? ('Holat: <b>' + p.f.name + '</b>. <span>' + p.f.desc + '</span> <span>' +
+              (p.pre ? 'Avval <b>' + p.pre + '</b>.' : '') + '</span> <span>' + (p.post ? 'Oxirida tepani <b>' + p.post + '</b> bilan joyiga buring.' : '') + '</span>')
               : 'Burchaklar to‘g‘ri tartibda — faqat tepani <b>' + p.post + '</b> bilan burib qo‘yamiz.',
             alg: p.f ? p.f.alg : null, algName: p.f ? p.f.name : null
           }, mv);
