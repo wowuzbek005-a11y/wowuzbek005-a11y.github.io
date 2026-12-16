@@ -292,7 +292,7 @@
       ? '1-rasm: kubikning tepa tomoni yuqorida, bir burchagi sizga qaragan bo‘lsin. Kubikni shtrix chiziqlar ichiga to‘liq joylang.'
       : '2-rasm: kubikni boshi bilan pastga ag‘daring — avval ko‘rinmagan 3 tomon ko‘rinsin. Kubikni shtrix chiziqlar ichiga joylang.';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFallback(vi); return; }
-    navigator.mediaDevices.getUserMedia({
+    (window.UI ? UI.getCamera : navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices))({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false
     }).then(function (stream) {
       cam.stream = stream; if (window.UI) UI.torch(stream);

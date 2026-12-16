@@ -239,7 +239,7 @@
     $('#cam-tip').innerHTML = '<b>' + (i + 1) + '. ' + s.name + '</b> (' + s.up + '). ' + s.tip + ' Tomonni shtrix to‘r ichiga to‘liq joylang.';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFallback(i); return; }
     var video = $('#cam-video');
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false })
+    (window.UI ? UI.getCamera : navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices))({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false })
       .then(function (stream) { cam.stream = stream; if (window.UI) UI.torch(stream); video.srcObject = stream; return video.play(); })
       .then(function () { $('#cam').hidden = false; document.body.classList.add('no-scroll'); cam.quad = null; cam.live = null; cam.raf = requestAnimationFrame(camFrame); })
       .catch(function () { closeCamera(); camFallback(i); });
@@ -450,7 +450,7 @@
   }
   function runSolver(state, cb) {
     if (!worker && window.Worker && location.protocol !== 'file:') {
-      try { worker = new Worker('solver7.js?v=13'); } catch (e) { worker = false; }
+      try { worker = new Worker('solver7.js?v=14'); } catch (e) { worker = false; }
     }
     if (!worker) { setTimeout(function () { cb(solveInline(state)); }, 60); return; }
     var id = ++reqId;
